@@ -1,0 +1,47 @@
+# --- Feature request form ----------------------------------------------------
+#
+# Captures the user problem, proposed change and alternatives.
+#
+# Related files
+#   - config.yml exposes the form in the issue chooser.
+#   - bug_report.yml handles reproducible failures.
+
+name: Предложение
+description: Идея новой функции или улучшения
+labels: [enhancement]
+
+# --- Form fields -------------------------------------------------------------
+
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Какую проблему решает
+      description: Опишите пользовательский сценарий и затруднение в нём.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Что предлагается
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Какие варианты рассматривались
+      description: Включая то, как проблема обходится сейчас.
+
+  # Route the issue to the relevant component.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Затрагиваемые части
+      multiple: true
+      options:
+        - серверная часть (backend)
+        - веб-интерфейс (web-client)
+        - инфраструктура (CI, Docker)
+        - документация

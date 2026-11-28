@@ -1,0 +1,17 @@
+# --- GitHub code owners ------------------------------------------------------
+#
+# GitHub uses this file from the pull request base branch to request
+# reviews. The listed owner needs write access to the repository.
+#
+# Related files
+#   - CONTRIBUTING.md describes the review process and required checks.
+
+# --- Default owner -----------------------------------------------------------
+
+* @Factorino
+
+# --- Tooling -----------------------------------------------------------------
+# Assign explicit ownership for workflows and container builds.
+
+/.github/ @Factorino
+/docker/ @Factorino

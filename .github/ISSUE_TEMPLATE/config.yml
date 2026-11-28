@@ -1,0 +1,9 @@
+# --- GitHub issue chooser ----------------------------------------------------
+#
+# Configures the GitHub issue chooser to use the structured forms.
+#
+# Related files
+#   - bug_report.yml collects reproducible failures.
+#   - feature_request.yml collects improvement proposals.
+
+blank_issues_enabled: false
