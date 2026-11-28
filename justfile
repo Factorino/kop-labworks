@@ -95,6 +95,20 @@ pre-commit:
 audit:
     npm audit
 
+# --- Version and changelog ---------------------------------------------------
+
+# Compose a commit interactively using .cz.toml after review.
+commit:
+    {{ cz }} commit
+
+# The npm provider updates both manifests. Git refs are changed after review.
+bump *args:
+    {{ cz }} --config .cz.release.toml bump --version-files-only "$@"
+
+# Preview the release notes using .changelog.md.j2.
+changelog *args:
+    {{ cz }} --config .cz.release.toml changelog --dry-run "$@"
+
 # --- Cleanup -----------------------------------------------------------------
 
 # Remove the generated client bundle and local release archive.
