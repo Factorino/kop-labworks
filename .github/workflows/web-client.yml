@@ -1,0 +1,52 @@
+name: Web client
+
+on:
+  push:
+    branches: ['**']
+    tags: ['web-client-v*']
+  pull_request:
+    branches: [web-client]
+
+permissions:
+  contents: read
+
+jobs:
+  web-client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Verify release tag
+        if: startsWith(github.ref, 'refs/tags/web-client-v')
+        run: bash scripts/check-release-tag.sh web-client "$(node -p 'require("./package.json").version')"
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          version: "0.12.5"
+      - name: Install just
+        run: |
+          uv tool install rust-just==1.58.0
+          uv tool dir --bin >> "$GITHUB_PATH"
+      - run: just sync
+      - run: just check
+      - run: tar -czf web-client.tar.gz dist/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-client-dist
+          path: web-client.tar.gz
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/web-client-v')
+    needs: web-client
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish.yml
+    with:
+      artifact: web-client-dist
