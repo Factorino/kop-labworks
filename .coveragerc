@@ -1,7 +1,66 @@
+# --- Coverage configuration --------------------------------------------------
+#
+# Coverage.py and pytest-cov use the same settings on the host and in Docker.
+# Place INI comments on their own lines to keep values intact.
+#
+# Related files
+#   - .pytest.toml defines the suite.
+#   - docker/Dockerfile copies this file into the tests stage.
+#   - scripts/metrics.py reads the XML report.
+#
+# Recipes
+#   `just cov`, `just test-report`, `just test-container`, `just check`.
+
+# --- Measurement -------------------------------------------------------------
+# source_pkgs names an importable package rather than a path: locally the code
+# is imported from src/, but inside a container image it comes from the
+# installed wheel in site-packages. See [paths] below for how the two are
+# reconciled.
+
 [run]
 source_pkgs = kop
 branch = True
 relative_files = True
 
+# --- Path equivalence --------------------------------------------------------
+# Treats the same module under different roots as one file, so that reports
+# produced in a container can be combined with those produced on the host.
+
+[paths]
+source =
+    # Editable installation in a host checkout.
+    src/
+    # Wheel installation inside the container.
+    */site-packages/
+
+# --- Reporting ---------------------------------------------------------------
+# Keep the current project's 80% baseline for line and branch coverage.
+#
+# exclude_also extends the standard coverage exclusions.
+
 [report]
 show_missing = True
+precision = 2
+fail_under = 80
+exclude_also =
+    # Imports only used by static type checkers.
+    if TYPE_CHECKING:
+    # Unimplemented hooks and placeholders.
+    raise NotImplementedError
+    # Interface methods implemented in concrete classes.
+    @(abc\.)?abstractmethod
+    # Signatures for the type checker.
+    @(typing\.)?overload
+    # Structural typing interfaces.
+    class .*\(.*\bProtocol\b.*\):
+    # Direct execution guards.
+    if __name__ == ["']__main__["']:
+
+# --- Output formats ----------------------------------------------------------
+# backend.yml uploads reports/ and metrics.py reads the XML file there.
+
+[html]
+directory = reports/coverage-html
+
+[xml]
+output = reports/coverage.xml

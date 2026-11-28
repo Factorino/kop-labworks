@@ -79,11 +79,24 @@ pre-commit:
 audit:
     uv export --locked --no-emit-project --all-groups --format requirements.txt | uv run --locked pip-audit --disable-pip --requirement /dev/stdin
 
-test *args:
-    uv run --locked pytest {{ args }}
+# --- Tests and reports -------------------------------------------------------
+#
+#   just test               Run unit tests by default.
+#   just cov                Show test coverage.
+#   just test-report        Write JUnit and coverage reports.
 
+# Run unit tests by default and forward arguments to pytest.
+test *args:
+    uv run --locked pytest "$@"
+
+# Run with coverage from .coveragerc and accept the same options as `just test`.
+cov *args:
+    uv run --locked pytest --cov --cov-report=term-missing "$@"
+
+# backend.yml uploads reports/. scripts/metrics.py reads coverage.xml and junit.xml.
 test-report:
-    uv run --locked pytest --junitxml=reports/junit.xml --cov --cov-report=term --cov-report=xml:reports/coverage.xml
+    uv run --locked pytest --junitxml=reports/junit.xml --cov \
+        --cov-report=term --cov-report=xml --cov-report=html
 
 # --- Processes on the host ---------------------------------------------------
 #

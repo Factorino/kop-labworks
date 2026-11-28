@@ -1,3 +1,64 @@
+# --- Pytest configuration ----------------------------------------------------
+#
+# Controls discovery, default flags and plugins for the backend suite.
+# This standalone config uses the [pytest] table.
+#
+# Related files
+#   - .coveragerc controls measurement and reporting.
+#   - tests/conftest.py applies markers based on test directories.
+#   - docker/Dockerfile copies this file into the tests stage.
+#
+# Recipes
+#   `just test`, `just cov`, `just test-report`, `just test-container`, `just check`.
+
+# --- Test discovery -----------------------------------------------------------
+
 [pytest]
+minversion = "9.0"
 testpaths = ["tests"]
-addopts = ["--strict-config", "--strict-markers", "--import-mode=importlib", "-ra"]
+
+# --- Default command line ----------------------------------------------------
+# Run coverage with `just cov`. Enable parallel workers with `just test -n auto`.
+
+addopts = [
+    "-m", "unit",  # Select unit tests on the host. The Docker tests stage clears this filter.
+    "--strict-markers",  # Fail on unknown markers.
+    "--strict-config",  # Fail on unknown config options.
+    "--import-mode=importlib",  # Import tests without modifying sys.path.
+    "-ra",  # Summarize outcomes other than regular passes.
+    "--durations=10",  # Show the ten slowest test phases.
+]
+
+# --- Markers -----------------------------------------------------------------
+# The layer markers are applied automatically by directory name, see
+# tests/conftest.py. This list must stay in sync with the directories under
+# tests/ — with --strict-markers any mismatch fails immediately.
+
+markers = [
+    "unit: isolated tests of the domain and application layers",
+    "integration: tests against real external dependencies",
+    "e2e: end-to-end tests through the external interface of the application",
+    "slow: noticeably slow tests; exclude them with -m 'not slow'",
+]
+
+# --- Strictness --------------------------------------------------------------
+
+# Fail when an expected failure starts passing.
+strict_xfail = true
+
+# Keep any warning exception scoped to its message, category and module.
+filterwarnings = [
+    "error",  # Treat warnings as test errors.
+]
+
+# --- Plugin settings ---------------------------------------------------------
+
+# pytest-timeout expects a string here. Override per test with
+# @pytest.mark.timeout(...). The default signal method, where supported,
+# lets pytest record the timeout and finish the rest of the suite.
+timeout = "60"
+
+# pytest-asyncio discovers async tests. Function-level loops keep tests isolated.
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+asyncio_default_test_loop_scope = "function"
