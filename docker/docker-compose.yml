@@ -1,0 +1,147 @@
+# --- Backend Compose stack ---------------------------------------------------
+#
+# Builds the backend CLI image and defines the PostgreSQL, Redis and
+# RabbitMQ services for development.
+#
+# Related files
+#   - Dockerfile defines the runtime image.
+#   - docker-compose.local.yml adds loopback bindings.
+#   - scripts/local_stack.py passes .config/settings.toml values and runtime secrets.
+#
+# Recipes
+#   `just build-image`, `just run-container`, `just up`, `just ps`, `just logs`,
+#   `just stop`, `just restart`, `just down`, `just teardown`.
+
+name: kop-backend
+
+# --- Shared fragments --------------------------------------------------------
+
+# Bound the disk space used by each service log.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
+# Share timing defaults across service-specific probes.
+x-healthcheck: &healthcheck-defaults
+  interval: 5s
+  timeout: 5s
+  retries: 12
+
+# Prevent service processes from gaining privileges after startup.
+x-security-defaults: &security-defaults
+  security_opt: [no-new-privileges:true]
+
+# --- Services ----------------------------------------------------------------
+
+services:
+  # --- Application -----------------------------------------------------------
+
+  # Build the CLI on demand. The app profile keeps it out of infrastructure up.
+  backend:
+    profiles: [app]
+    image: kop-backend:local
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: runtime
+    networks: [backend]
+
+  # --- Infrastructure --------------------------------------------------------
+
+  # Persist the application database and initialize it from the mounted secret.
+  postgresql:
+    image: postgres:17-bookworm@sha256:051f7b7b3abdd564d5d1bd1e8c4b9c1b6e77087d1dd22020ede611c096a272e0
+    restart: unless-stopped
+    <<: *security-defaults
+    environment:
+      POSTGRES_USER: ${KOP_COMPOSE_POSTGRES_USER:-}
+      POSTGRES_DB: ${KOP_COMPOSE_POSTGRES_DB:-}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - source: postgres-password
+        target: postgres_password
+    volumes:
+      - postgresql-data:/var/lib/postgresql/data
+    networks:
+      - backend
+    healthcheck:
+      <<: *healthcheck-defaults
+      interval: 5s
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+    logging: *default-logging
+
+  # Persist Redis state across service restarts using the append-only log.
+  redis:
+    image: redis:7.4-alpine@sha256:ff02b58f971e7d7d156a1267e283fcbbeee91773b6aa36c49dac28ecfe28eadf
+    restart: unless-stopped
+    <<: *security-defaults
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    networks:
+      - backend
+    healthcheck:
+      <<: *healthcheck-defaults
+      interval: 5s
+      test: ["CMD", "redis-cli", "ping"]
+    logging: *default-logging
+
+  # Queue delivery tasks for channel workers.
+  rabbitmq:
+    image: rabbitmq:4.1-management-alpine@sha256:eb6736723c5d0831ab12d29e7a2b8ee1082f744370c2a784b50b84b3b4d6d030
+    restart: unless-stopped
+    <<: *security-defaults
+    environment:
+      RABBITMQ_DEFAULT_USER: ${KOP_COMPOSE_RABBITMQ_USER:-}
+    secrets:
+      - source: rabbitmq-password
+        target: rabbitmq_password
+    # Read the mounted password before handing off to the upstream entrypoint.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        RABBITMQ_DEFAULT_PASS=$$(cat /run/secrets/rabbitmq_password)
+        export RABBITMQ_DEFAULT_PASS
+        exec docker-entrypoint.sh "$$@"
+      - rabbitmq
+    command: [rabbitmq-server]
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    networks:
+      - backend
+    healthcheck:
+      <<: *healthcheck-defaults
+      interval: 10s
+      start_period: 30s
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+    logging: *default-logging
+
+# --- Networks ----------------------------------------------------------------
+# Keep development services on the internal backend network. The local
+# override attaches them to frontend for published ports.
+
+networks:
+  frontend:
+  backend:
+    internal: true
+
+# --- Volumes -----------------------------------------------------------------
+
+# Keep state across container recreation. `just teardown` removes these volumes.
+
+volumes:
+  postgresql-data:
+  redis-data:
+  rabbitmq-data:
+
+# --- Secrets -----------------------------------------------------------------
+# Compose mounts passwords supplied by scripts/local_stack.py.
+
+secrets:
+  postgres-password:
+    environment: KOP_COMPOSE_POSTGRES_PASSWORD
+  rabbitmq-password:
+    environment: KOP_COMPOSE_RABBITMQ_PASSWORD

@@ -19,11 +19,15 @@ set positional-arguments  # Recipes forward quoted arguments using "$@".
 
 # --- Tool commands -----------------------------------------------------------
 #
+#   compose                 Run Docker Compose for the development stack.
+#   compose_testing         Run Docker Compose for the test stack.
 #   cz                      Run the pinned Commitizen version.
 #   pre_commit              Run the pinned pre-commit version.
 #
 # Keep the runner versions aligned with their CI workflows.
 
+compose := "docker compose -f docker/docker-compose.yml"
+compose_testing := "docker compose -f docker/docker-compose.testing.yml"
 cz := "uvx --from commitizen==4.18.1 cz"
 pre_commit := "uvx --from pre-commit==4.7.0 pre-commit"
 
@@ -39,6 +43,7 @@ _default:
 #   just sync               Install locked dependencies.
 #   just lock               Refresh the dependency lockfile.
 #   just hooks              Install Git hooks.
+#   just init               Prepare local settings and secrets.
 
 # Install the runtime and dev groups declared in pyproject.toml from uv.lock.
 sync:
@@ -51,6 +56,10 @@ lock:
 # Install and initialize the shared Git hooks from .pre-commit-config.yaml.
 hooks:
     {{ pre_commit }} install --install-hooks
+
+# Initialize settings and secrets, importing existing local values if present.
+init: sync
+    uv run --locked python scripts/local_stack.py init
 
 # --- Static analysis ---------------------------------------------------------
 #
@@ -84,6 +93,7 @@ audit:
 #   just test               Run unit tests by default.
 #   just cov                Show test coverage.
 #   just test-report        Write JUnit and coverage reports.
+#   just test-container     Run the full suite in Docker Compose.
 
 # Run unit tests by default and forward arguments to pytest.
 test *args:
@@ -98,9 +108,73 @@ test-report:
     uv run --locked pytest --junitxml=reports/junit.xml --cov \
         --cov-report=term --cov-report=xml --cov-report=html
 
+# Run the full suite against the wheel in a dedicated Compose project.
+test-container:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    project="kop-backend-test-$$"
+    trap '{{ compose_testing }} -p "$project" down --volumes --remove-orphans' EXIT
+    {{ compose_testing }} -p "$project" up --build --abort-on-container-exit --exit-code-from tests tests
+
+# --- Docker ------------------------------------------------------------------
+#
+#   _stack                  Forward internal commands to the selected Compose stack.
+#   just up                 Start services and wait for their health checks.
+#   just stop               Stop services and keep their containers and volumes.
+#   just restart            Restart existing service containers.
+#   just down               Remove stack containers and networks.
+#   just ps                 List stack containers.
+#   just logs               Follow service logs.
+#   just build-image        Build the backend runtime image.
+#   just run-container      Run the backend CLI in the runtime image.
+#
+# scripts/local_stack.py loads the backend settings and selects the Compose
+# files. The local environment publishes ports on loopback.
+
+_stack environment *args:
+    @uv run --locked python scripts/local_stack.py compose "$@"
+
+# Start the selected services and wait for their health checks.
+up environment="local" *services:
+    @just _stack "$1" up -d --wait "${@:2}"
+
+# Stop the selected services while keeping their containers and volumes.
+stop environment="local" *services:
+    @just _stack "$1" stop "${@:2}"
+
+# Restart existing service containers.
+restart environment="local" *services:
+    @just _stack "$1" restart "${@:2}"
+
+# Remove the stack containers and networks.
+down environment="local" *args:
+    @just _stack "$1" down "${@:2}"
+
+# List containers in the selected stack.
+ps environment="local" *args:
+    @just _stack "$1" ps "${@:2}"
+
+# Follow the selected services with a short log history.
+logs environment="local" *services:
+    @just _stack "$1" logs -f --tail=100 "${@:2}"
+
+# Build the runtime stage defined in docker/Dockerfile.
+build-image:
+    {{ compose }} build --build-arg VERSION="$(uv version --short)" \
+        --build-arg VCS_REF="$(git rev-parse HEAD)" backend
+
+# Run the installed kop command in the runtime image.
+run-container:
+    {{ compose }} run --rm --no-deps -T backend
+
 # --- Processes on the host ---------------------------------------------------
 #
+#   just processes          Start commands defined in Procfile.
 #   just run                Run the installed backend CLI.
+
+# Launch the commands that Procfile declares in the host environment.
+processes *names:
+    uv run --locked honcho start "$@"
 
 # Run the entry point declared under project.scripts in pyproject.toml.
 run:
@@ -129,7 +203,12 @@ metrics-report *args:
 
 # --- Cleanup -----------------------------------------------------------------
 #
+#   just teardown           Remove the stack and its persistent volumes.
 #   just clean              Remove generated reports, builds, and caches.
+
+# Remove the infrastructure and its persistent volumes.
+teardown environment="local":
+    @just _stack "$1" down --volumes --remove-orphans
 
 # Delete generated reports, package builds and analysis caches.
 clean:

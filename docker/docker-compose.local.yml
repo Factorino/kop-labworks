@@ -1,0 +1,40 @@
+# --- Local Compose overrides -------------------------------------------------
+#
+# Merges with docker-compose.yml for the local environment. Each service
+# joins the frontend network so host processes can use its loopback ports.
+#
+# Related files
+#   - docker-compose.yml defines the shared services, secrets and volumes.
+#   - .config/settings.toml.example lists the default ports.
+#   - scripts/local_stack.py supplies the configured host ports.
+#
+# Recipes
+#   `just up local`.
+
+# --- Service overrides -------------------------------------------------------
+
+services:
+  # PostgreSQL host connections.
+  postgresql:
+    ports:
+      - "127.0.0.1:${KOP_COMPOSE_POSTGRES_PORT:?use just up local}:5432"
+    networks:
+      - backend  # Communication within the stack.
+      - frontend  # Host access via the published port.
+
+  # Redis host connections.
+  redis:
+    ports:
+      - "127.0.0.1:${KOP_COMPOSE_REDIS_PORT:?use just up local}:6379"
+    networks:
+      - backend  # Communication within the stack.
+      - frontend  # Host access via the published port.
+
+  # RabbitMQ connections and its local administration console.
+  rabbitmq:
+    ports:
+      - "127.0.0.1:${KOP_COMPOSE_RABBITMQ_PORT:?use just up local}:5672"  # AMQP client port.
+      - "127.0.0.1:${KOP_COMPOSE_RABBITMQ_UI_PORT:?use just up local}:15672"  # HTTP management UI.
+    networks:
+      - backend  # Communication within the stack.
+      - frontend  # Host access via the published port.

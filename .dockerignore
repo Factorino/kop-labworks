@@ -1,0 +1,43 @@
+# --- Backend Docker build context --------------------------------------------
+#
+# Allows only the files copied by the build and tests stages. Paths are
+# relative to the build context at the repository root.
+#
+# Related files
+#   - docker/Dockerfile declares the files copied into each stage.
+#   - docker/docker-compose.yml and docker-compose.testing.yml select those stages.
+#
+# Recipes
+#   `just build-image`, `just run-container`, `just test-container`.
+
+# --- Default policy ----------------------------------------------------------
+# Exclude every path until an allow-list rule includes it.
+
+**
+
+# --- Wheel and locked dependencies -------------------------------------------
+# Package metadata and dependency groups.
+!pyproject.toml
+# Resolved build and runtime dependencies.
+!uv.lock
+# Package description.
+!README.md
+# Distribution license.
+!LICENSE
+# Package directory and its contents.
+!src/
+!src/**
+
+# --- Test stage --------------------------------------------------------------
+# Test discovery and suite options.
+!.pytest.toml
+# Coverage settings for the installed wheel.
+!.coveragerc
+# Test directory and its contents.
+!tests/
+!tests/**
+
+# --- Generated files within Python trees -------------------------------------
+# Bytecode cache directories and files.
+**/__pycache__/
+**/*.py[cod]

@@ -1,0 +1,84 @@
+# --- Isolated test Compose stack ---------------------------------------------
+#
+# Runs pytest against the installed wheel and disposable dependencies.
+# The test project uses tmpfs and supplies its own test credentials.
+#
+# Related files
+#   - Dockerfile defines the tests target and copies the pytest and coverage configs.
+#   - docker-compose.yml defines the matching development services.
+#   - backend.yml runs the same isolated stack in CI.
+#
+# Recipes
+#   `just test-container` starts this stack and removes it on exit.
+
+name: kop-labworks-tests
+
+# --- Shared readiness timing -------------------------------------------------
+# Poll frequently to keep suite startup short.
+
+x-healthcheck-fast: &healthcheck-fast
+  interval: 2s
+  timeout: 3s
+  retries: 30
+
+# --- Test runner and dependencies --------------------------------------------
+
+services:
+  tests:
+    image: kop-backend:tests
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: tests
+
+    # Connection URLs use the service names on the Compose network.
+    environment:
+      KOP_TEST_DATABASE_URL: postgresql+psycopg://kop:tests-only@postgresql:5432/kop_tests
+      KOP_TEST_REDIS_URL: redis://redis:6379/0
+      KOP_TEST_RABBITMQ_URL: amqp://kop:tests-only@rabbitmq:5672/
+
+    # Wait for every disposable service to pass its readiness probe.
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  # --- Disposable dependencies -----------------------------------------------
+  # Use the development images with ephemeral storage and faster probes.
+
+  # Database initialized with the test-only role and database.
+  postgresql:
+    image: postgres:17-bookworm@sha256:051f7b7b3abdd564d5d1bd1e8c4b9c1b6e77087d1dd22020ede611c096a272e0
+    environment:
+      POSTGRES_USER: kop
+      POSTGRES_DB: kop_tests
+      POSTGRES_PASSWORD: tests-only
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      <<: *healthcheck-fast
+      test: ["CMD-SHELL", "pg_isready -U kop -d kop_tests"]
+
+  # Disposable cache with an isolated data directory.
+  redis:
+    image: redis:7.4-alpine@sha256:ff02b58f971e7d7d156a1267e283fcbbeee91773b6aa36c49dac28ecfe28eadf
+    tmpfs:
+      - /data
+    healthcheck:
+      <<: *healthcheck-fast
+      test: ["CMD", "redis-cli", "ping"]
+
+  # Broker initialized with the test-only user.
+  rabbitmq:
+    image: rabbitmq:4.1-management-alpine@sha256:eb6736723c5d0831ab12d29e7a2b8ee1082f744370c2a784b50b84b3b4d6d030
+    environment:
+      RABBITMQ_DEFAULT_USER: kop
+      RABBITMQ_DEFAULT_PASS: tests-only
+    tmpfs:
+      - /var/lib/rabbitmq
+    healthcheck:
+      <<: *healthcheck-fast
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
