@@ -1,0 +1,34 @@
+# --- Backend settings template -----------------------------------------------
+#
+# `just init` uses this template to seed .config/settings.toml for a fresh
+# setup. Uncomment a value to override its default. APP__ variables override
+# the TOML, and CONFIG_FILE can select a different file.
+#
+# Related files
+#   - src/kop/main/config.py defines the defaults and reads the settings.
+#   - scripts/local_stack.py supplies these values to Docker Compose.
+#   - .secrets/ holds the password files. Relative paths start at the working directory.
+#
+# Recipes
+#   `just init`, `just up`.
+
+# --- PostgreSQL --------------------------------------------------------------
+
+[database]
+# username = "kop"  # Role created when the PostgreSQL volume is initialized.
+# database = "kop"  # Default application database.
+# port = 54320  # Loopback port for host connections.
+# password_file = ".secrets/pg_pwd.txt"  # Password file for the database role.
+
+# --- Redis -------------------------------------------------------------------
+
+[redis]
+# port = 56379  # Loopback port for host connections.
+
+# --- RabbitMQ ----------------------------------------------------------------
+
+[rabbitmq]
+# username = "kop"  # Broker user created when the volume is initialized.
+# port = 56720  # Loopback port for AMQP connections.
+# management_port = 15672  # Loopback port for the management UI.
+# password_file = ".secrets/rabbitmq_pwd.txt"  # Password file for the broker user.
