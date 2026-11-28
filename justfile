@@ -16,6 +16,7 @@ set positional-arguments
 
 # --- Tool commands -----------------------------------------------------------
 
+compose := "docker compose -f docker/docker-compose.yml"
 cz := "uvx --from commitizen==4.18.1 cz"
 pre_commit := "uvx --from pre-commit==4.7.0 pre-commit"
 
@@ -60,6 +61,25 @@ build:
 # Preview the contents of dist/ with the local settings in vite.config.ts.
 preview:
     npm run preview
+
+# Package the dist/ output of a passing `just check` for web-client.yml.
+archive artifact="web-client.tar.gz":
+    tar -czf {{ quote(artifact) }} dist/
+
+# --- Docker runtime ----------------------------------------------------------
+
+# Bundle the client and copy dist/ into the Nginx runtime stage.
+build-image:
+    {{ compose }} build --build-arg VERSION="$(node -p 'require("./package.json").version')" \
+        --build-arg VCS_REF="$(git rev-parse HEAD)" web-client
+
+# Check docker/default.conf inside the image built by `just build-image`.
+check-image:
+    {{ compose }} run --rm --no-deps -T web-client nginx -t
+
+# Start the static server at the address exposed by docker/docker-compose.yml.
+run-container:
+    {{ compose }} up --build web-client
 
 # --- Git hooks and dependency audit ------------------------------------------
 

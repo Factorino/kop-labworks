@@ -1,0 +1,24 @@
+# --- Local client Compose service --------------------------------------------
+#
+# Builds and runs the static web client on a loopback port.
+#
+# Related files
+#   - Dockerfile defines the runtime stage.
+#   - default.conf defines the Nginx server.
+#
+# Recipes
+#   `just build-image`, `just check-image`, `just run-container`.
+
+name: kop-web-client
+
+# --- Runtime service ---------------------------------------------------------
+
+services:
+  web-client:
+    image: kop-web-client:local
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: runtime
+    ports:
+      - "127.0.0.1:8080:8080" # Make Nginx reachable only from the host.

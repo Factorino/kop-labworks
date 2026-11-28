@@ -1,0 +1,35 @@
+# --- Client Docker build context ---------------------------------------------
+#
+# Allows the source and configuration files copied by the client image.
+# Paths are relative to the build context at the repository root.
+#
+# Related files
+#   - docker/Dockerfile builds the bundle and copies the Nginx configuration.
+#   - docker/docker-compose.yml defines the local runtime image.
+#
+# Recipes
+#   `just build-image`, `just check-image`, `just run-container`.
+
+# --- Default policy ----------------------------------------------------------
+# Exclude every path until an allow-list rule includes it.
+
+**
+
+# --- Build stage inputs ------------------------------------------------------
+# npm manifest and build scripts.
+!package.json
+# Locked dependencies for npm ci.
+!package-lock.json
+# Browser entry point.
+!index.html
+# TypeScript checks before the build.
+!tsconfig.json
+# Bundler configuration.
+!vite.config.ts
+# Client source directory and its contents.
+!src/
+!src/**
+
+# --- Static server configuration ---------------------------------------------
+# Nginx routes and cache policy for the built bundle.
+!docker/default.conf
