@@ -1,38 +1,111 @@
+# --- Component release publication -------------------------------------------
+#
+# Publishes the runtime image and attaches the build artifact to a GitHub
+# Release after the caller verifies the version tag.
+#
+# Related files
+#   - backend.yml and web-client.yml validate the tag and provide the artifact.
+#   - docker/Dockerfile defines the runtime image in each component.
+#   - scripts/release-notes.sh extracts the tagged section from CHANGELOG.md.
+#
+# Recipes
+#   `just bump` prepares the version files. `just changelog` previews release notes.
+
 name: Publish component release
+
+# --- Triggers and inputs -----------------------------------------------------
 
 on:
   workflow_call:
     inputs:
+      component:
+        required: true
+        type: string
       artifact:
         required: true
         type: string
 
+# --- Default permissions -----------------------------------------------------
+
 permissions:
-  contents: write
+  contents: read
+
+# --- Jobs --------------------------------------------------------------------
 
 jobs:
-  publish:
+  # --- Container image -------------------------------------------------------
+  # Release images use the runtime stage and the caller's component name.
+
+  image:
+    name: Publish runtime image to GHCR
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}-${{ inputs.component }}
+          flavor: latest=false
+          # Tag releases with their version and keep the source SHA tag.
+          tags: |
+            type=match,pattern=-v(\d+\.\d+\.\d+)$,group=1
+            type=match,pattern=-v(\d+\.\d+)\.\d+$,group=1
+            type=sha
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: runtime
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # Reapply Debian security updates for every backend release build.
+          no-cache-filters: ${{ inputs.component == 'backend' && 'base' || '' }}
+          cache-from: type=gha,scope=${{ inputs.component }}
+          cache-to: type=gha,scope=${{ inputs.component }},mode=max
+
+  # --- GitHub release --------------------------------------------------------
+  # Attach the artifact from the caller and publish the tagged release notes.
+
+  publish:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
           persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           name: ${{ inputs.artifact }}
           path: assets
+      - name: Extract the tagged changelog section
+        run: bash scripts/release-notes.sh "$GITHUB_REF_NAME" CHANGELOG.md > release-notes.md
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          # A retry resumes an incomplete draft. A published release is already complete.
           if gh release view "$GITHUB_REF_NAME" --json isDraft --jq '.isDraft' > release-state; then
             if [[ $(cat release-state) == true ]]; then
               gh release upload "$GITHUB_REF_NAME" assets/* --clobber
-              gh release edit "$GITHUB_REF_NAME" --draft=false --latest=false
+              gh release edit "$GITHUB_REF_NAME" --notes-file release-notes.md --draft=false --latest=false
             fi
           else
-            gh release create "$GITHUB_REF_NAME" assets/* --verify-tag --notes-from-tag --latest=false
+            gh release create "$GITHUB_REF_NAME" assets/* --verify-tag --notes-file release-notes.md --latest=false
           fi
