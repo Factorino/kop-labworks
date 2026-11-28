@@ -1,6 +1,241 @@
-target-version = "py312"
+# --- Ruff configuration ------------------------------------------------------
+#
+# Ruff checks and formats backend Python. The global settings apply to both
+# commands. Rule-specific settings and path exceptions follow.
+#
+# Related files
+#   - pyproject.toml specifies the minimum Python version.
+#   - .editorconfig mirrors the indentation, line width and line endings.
+#   - .mypy.ini handles type checking and .importlinter checks layer dependencies.
+#   - .pre-commit-config.yaml invokes the locked Ruff version.
+#
+# Recipes
+#   `just lint`, `just fix`, `just check`, `just pre-commit`.
+
+# --- Global settings ---------------------------------------------------------
+# Apply to both the linter and the formatter.
+
+target-version = "py312"  # Lowest supported version; see requires-python.
 line-length = 99
-src = ["src", "tests", "scripts"]
+indent-width = 4
+preview = false  # Preview rules are opt-in; keep the rule set reproducible.
+src = [
+    "src",  # Application package.
+    "tests",  # Test modules and fixtures.
+    "scripts",  # Repository maintenance modules.
+]
+
+# --- File selection ----------------------------------------------------------
+# Generated and external trees are excluded. See per-file-ignores for
+# rules relaxed in source files, tests and scripts.
+
+exclude = [
+    ".git",  # Git internals.
+    "__pycache__",  # Python bytecode cache.
+    "build",  # Intermediate packaging output.
+    "dist",  # Built distributions.
+    "*.egg-info",  # Generated package metadata.
+    "venv",  # Manually created virtual environment.
+    ".venv",  # uv project environment.
+    ".worktrees",  # Separate component checkouts.
+    "reports",  # Generated test and coverage reports.
+]
+
+# Apply exclusions to explicit paths from editors and hooks as well.
+force-exclude = true
+
+# --- Lint rules --------------------------------------------------------------
+# Enable stable rules and record the project-wide exceptions below.
 
 [lint]
-select = ["ANN", "B", "C4", "E4", "E7", "E9", "F", "I", "SIM", "UP"]
+select = ["ALL"]
+
+# Keep exceptions searchable by rule code. The pydocstyle convention below
+# already controls rules that conflict with Google-style docstrings.
+ignore = [
+    "A002", "A003", "A005",  # Shadowing builtins is acceptable in narrow scopes.
+    "ANN401",  # `Any` is sometimes the honest annotation.
+    "ARG005",  # Unused lambda argument, common in callbacks.
+    "B024", "B027",  # Abstract base classes without abstract methods are valid.
+    "COM812",  # Conflicts with the formatter.
+    "CPY001",  # No copyright header per file.
+    "D100", "D104", "D105", "D106", "D107",  # Docstrings on modules, packages, magic methods.
+    "EM101", "EM102",  # String literals passed directly to exceptions.
+    "FBT001", "FBT002",  # Boolean positional arguments.
+    "FIX002",  # TODO comments are allowed to exist.
+    "G004",  # f-strings in logging calls.
+    "ISC001",  # Conflicts with the formatter.
+    "N818",  # Exception names need not end with "Error".
+    "PGH003", "PGH004",  # Blanket `type: ignore` and `noqa`.
+    "PLR0913", "PLR2004",  # Argument count and magic values.
+    "PTH123",  # `open()` instead of `Path.open()`.
+    "RET504",  # Assignment before return can aid readability.
+    "RUF001", "RUF002", "RUF003",  # Ambiguous unicode; this project uses Cyrillic text.
+    "TD002", "TD003",  # TODOs without author or issue link.
+    "TRY003",  # Long messages inside exception constructors.
+]
+
+fixable = ["ALL"]
+unfixable = []
+
+# --- Import sorting ----------------------------------------------------------
+# Replaces isort. `known-first-party` must be renamed together with the package.
+
+[lint.isort]
+known-first-party = ["kop"]
+combine-as-imports = true
+force-sort-within-sections = true
+lines-after-imports = 2
+section-order = [
+    "future",  # Compatibility directives from __future__.
+    "standard-library",  # Modules shipped with Python.
+    "third-party",  # Installed external packages.
+    "first-party",  # Absolute imports from this project.
+    "local-folder",  # Relative imports where applicable.
+]
+
+# --- Complexity --------------------------------------------------------------
+
+[lint.mccabe]
+max-complexity = 12
+
+# --- Line length details -----------------------------------------------------
+
+[lint.pycodestyle]
+# A long URL inside a TODO should not force an awkward line break.
+ignore-overlong-task-comments = true
+
+# --- Docstring style ---------------------------------------------------------
+# Setting a convention also disables the rules that contradict it, so those
+# must not appear in `ignore` above.
+
+[lint.pydocstyle]
+convention = "google"
+
+# --- Modernisation -----------------------------------------------------------
+
+[lint.pyupgrade]
+# Rewrite typing constructs to their modern form; nothing here targets an
+# older runtime than target-version.
+keep-runtime-typing = false
+
+# --- Annotations -------------------------------------------------------------
+
+[lint.flake8-annotations]
+allow-star-arg-any = true  # `*args: Any` and `**kwargs: Any` are acceptable.
+mypy-init-return = true  # `__init__` may omit `-> None` when it takes arguments.
+
+# --- Comprehensions ----------------------------------------------------------
+
+[lint.flake8-comprehensions]
+allow-dict-calls-with-keyword-arguments = false
+
+# --- Quotes ------------------------------------------------------------------
+# Must agree with `format.quote-style` below.
+
+[lint.flake8-quotes]
+inline-quotes = "double"
+multiline-quotes = "double"
+docstring-quotes = "double"
+
+# --- Import hygiene ----------------------------------------------------------
+
+[lint.flake8-tidy-imports]
+# Keep qualified layer names visible at import sites.
+ban-relative-imports = "all"
+
+# --- Unused arguments --------------------------------------------------------
+
+[lint.flake8-unused-arguments]
+ignore-variadic-names = true
+
+# --- Per-path relaxations ----------------------------------------------------
+# Order: architectural layers, then tests, then plain filename patterns.
+#
+# Caution: `*` crosses `/` in these patterns. "src/kop/*.py" would match
+# nested files too, so there is no way to target a single directory level.
+
+[lint.per-file-ignores]
+# The project's current command-line entry point writes to stdout.
+"src/kop/__init__.py" = ["T201"]
+
+# Business layers can omit public docstrings when names and types suffice.
+"src/kop/domain/**/*.py" = ["D101", "D102", "D103"]
+"src/kop/application/**/*.py" = ["D101", "D102", "D103"]
+
+# Adapters and the composition root: signatures are documentation enough.
+"src/kop/presentation/**/*.py" = ["D101", "D102", "D103"]
+"src/kop/infrastructure/**/*.py" = ["D101", "D102", "D103"]
+"src/kop/main/**/*.py" = ["D101", "D102", "D103"]
+
+# CLI constants include display text about passwords.
+"src/kop/presentation/cli/constants.py" = ["D101", "D102", "D103", "S105"]
+
+# Tests assert, print and take unused fixture arguments by design.
+"tests/**/*.py" = [
+    "S101",  # `assert` is the whole point here.
+    "S105",  # Passwords and tokens in fixtures are deliberately fake.
+    "S106",  # Test calls pass dummy passwords and tokens.
+    "T201",  # Fixtures can print diagnostic output.
+    "INP001",  # Test directories can use implicit namespace packages.
+    "D100",  # Test modules can omit module docstrings.
+    "D101",  # Test classes can omit class docstrings.
+    "D102",  # Test methods can omit docstrings.
+    "D103",  # Test functions and fixtures can omit docstrings.
+    "D104",  # Test packages can omit package docstrings.
+    "D105",  # Test double magic methods can omit docstrings.
+    "D107",  # Test double constructors can omit docstrings.
+    "ARG001",  # Fixtures are often requested but not referenced.
+    "ARG002",  # Test methods can request fixtures through unused arguments.
+    "ARG003",  # Class methods can match test double interfaces.
+    "PLR2004",  # Literal expected values make assertions self-contained.
+    "PLR0913",  # A test can request several fixtures.
+    "ANN001",  # Fixture arguments can omit annotations.
+    "ANN401",  # Mocks and arbitrary test inputs can use Any.
+]
+
+# Maintenance scripts drive command-line tools and report to the terminal.
+"scripts/**/*.py" = [
+    "S603",  # Scripts start subprocesses with explicit argument vectors.
+    "S607",  # Tools are found on PATH inside the uv environment on purpose.
+    "T201",  # print is the output channel of a script.
+]
+
+# Coverage and JUnit XML come from the local test run.
+"scripts/metrics.py" = [
+    "S314",  # Parse XML produced by the test run.
+    "S603",  # Invoke Git and analysis tools with argument vectors.
+    "S607",  # Resolve installed commands through PATH.
+    "T201",  # Allow terminal output from the command-line script.
+]
+
+"conftest.py" = [
+    "D100",  # Fixture modules can omit module docstrings.
+    "D101",  # Fixture classes can omit class docstrings.
+    "D102",  # Fixture methods can omit docstrings.
+    "D103",  # Hooks and fixtures can omit function docstrings.
+    "ARG001",  # pytest hooks receive arguments they may not use.
+]
+
+"__init__.py" = [
+    "F401",  # Re-exports are the purpose of a package __init__.
+    "F403",  # Package facades can re-export using a star import.
+    "I001",  # Re-export order can follow the public API.
+    "E402",  # Package initialization can precede re-exports.
+]
+
+"*.pyi" = [
+    "ANN201",  # Stubs can expose an unknown public return type.
+    "ANN401",  # Stubs can represent a dynamically typed API with Any.
+]
+
+# --- Formatter ---------------------------------------------------------------
+# Replaces black. `quote-style` must agree with [lint.flake8-quotes].
+
+[format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false  # A trailing comma keeps one item per line.
+line-ending = "lf"  # Matches `* text=auto eol=lf` in .gitattributes.
+docstring-code-format = true  # Format code examples inside docstrings.
+docstring-code-line-length = 99

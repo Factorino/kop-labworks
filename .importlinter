@@ -1,0 +1,74 @@
+# --- Import Linter configuration ---------------------------------------------
+#
+# Checks the direction of imports across backend layers and the external
+# dependencies allowed in business logic.
+#
+# Related files
+#   - scripts/import_contracts.py implements the custom allow-list check.
+#   - .ruff.toml requires absolute imports to make dependencies visible.
+#   - .pre-commit-config.yaml invokes the same import check as justfile.
+#
+# Recipes
+#   `just lint`, `just check`, `just pre-commit`.
+
+# --- Import graph ------------------------------------------------------------
+# External packages must be included so the allow-list can inspect them.
+
+[importlinter]
+root_package = kop
+include_external_packages = True
+contract_types =
+    allowed_external_imports: scripts.import_contracts.AllowedExternalImportsContract
+
+# --- Layer dependencies ------------------------------------------------------
+# The application and domain own business rules. The two adapter layers can
+# depend on them and are independent of each other. `main` assembles the app.
+
+[importlinter:contract:layers]
+name = Clean Architecture layers
+type = layers
+containers =
+    kop
+
+# A new top-level Python module must belong to a declared layer.
+exhaustive = True
+
+# Dependencies point down this list. The pipe makes the two adapter layers independent.
+# Parentheses let a layer be absent during migration. It is checked as soon as it exists.
+layers =
+    # Composition root that wires the application.
+    (main)
+    # Independent inbound and outbound adapters.
+    (presentation) | (infrastructure)
+    # Use cases and ports.
+    (application)
+    # Business rules and entities.
+    (domain)
+
+# --- External dependencies ---------------------------------------------------
+# The standard library is always allowed. Entries here are top-level package
+# names. Each contract starts inspecting its layer as soon as it is present.
+
+[importlinter:contract:domain-purity]
+name = Domain uses the standard library and typing backports
+type = allowed_external_imports
+source_modules =
+    kop.domain
+optional_sources = True
+allowed_modules =
+    # Backports typing features to supported Python versions.
+    typing_extensions
+
+[importlinter:contract:application-purity]
+name = Application permits DTO validation, logging and typing backports
+type = allowed_external_imports
+source_modules =
+    kop.application
+optional_sources = True
+allowed_modules =
+    # Validates application DTOs.
+    pydantic
+    # Emits structured logs for use cases.
+    structlog
+    # Backports typing features to supported Python versions.
+    typing_extensions
