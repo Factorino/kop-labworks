@@ -1,4 +1,21 @@
+# --- Backend checks and release builds ---------------------------------------
+#
+# Runs the Python test matrix and dependency audit. The backend job gates
+# package and image artifacts and calls the publisher on release tags.
+#
+# Related files
+#   - .python-version and uv.lock define the local interpreter and dependencies.
+#   - .pytest.toml and .coveragerc control tests and reports.
+#   - docker/Dockerfile defines the wheel test and runtime images.
+#   - publish.yml publishes the runtime image and distribution packages.
+#
+# Recipes
+#   `just test-report`, `just audit`, `just lint`, `just test-container`,
+#   `just build-image`, `just run-container`, `just build`.
+
 name: Backend
+
+# --- Triggers ----------------------------------------------------------------
 
 on:
   push:
@@ -7,40 +24,123 @@ on:
   pull_request:
     branches: [backend]
 
+# --- Default permissions -----------------------------------------------------
+
 permissions:
   contents: read
 
+# --- Tool versions -----------------------------------------------------------
+
+env:
+  UV_VERSION: "0.12.5"
+  JUST_VERSION: "1.58.0"
+
+# --- Jobs --------------------------------------------------------------------
+
 jobs:
-  backend:
+  # --- Host tests ------------------------------------------------------------
+  # Run unit tests on the minimum interpreter and the next minor version.
+
+  tests:
+    name: Python ${{ matrix.python }} tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python:
+          - '3.12'  # Minimum version declared in pyproject.toml.
+          - '3.13'  # Additional supported interpreter.
     steps:
       - uses: actions/checkout@v7
         with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+      - name: Install just
+        run: |
+          uv tool install "rust-just==$JUST_VERSION"
+          uv tool dir --bin >> "$GITHUB_PATH"
+      - run: just test-report
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: backend-reports-py${{ matrix.python }}
+          path: reports/
+          if-no-files-found: ignore
+
+  # --- Dependency audit ------------------------------------------------------
+
+  security:
+    name: Audit locked Python dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - name: Install just
+        run: |
+          uv tool install "rust-just==$JUST_VERSION"
+          uv tool dir --bin >> "$GITHUB_PATH"
+      - run: just audit
+
+  # --- Required status and artifacts -----------------------------------------
+
+  backend:
+    # Keep the required status red when any precondition fails.
+    if: ${{ !cancelled() }}
+    needs:
+      - tests  # Gate on the unit test matrix.
+      - security  # Gate on the locked dependency audit.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Require successful test and audit jobs
+        if: needs.tests.result != 'success' || needs.security.result != 'success'
+        run: exit 1
+      - uses: actions/checkout@v7
+        with:
+          # The release guard checks origin/backend and annotated tags.
           fetch-depth: 0
           persist-credentials: false
       - uses: astral-sh/setup-uv@v10.3.0
         with:
-          version: "0.12.5"
+          version: ${{ env.UV_VERSION }}
           enable-cache: true
+      - name: Install just
+        run: |
+          uv tool install "rust-just==$JUST_VERSION"
+          uv tool dir --bin >> "$GITHUB_PATH"
+      - run: just sync
       - name: Verify release tag
         if: startsWith(github.ref, 'refs/tags/backend-v')
         run: |
-          version=$(uv run --no-project python -c 'import tomllib; from pathlib import Path; print(tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"])')
+          version=$(uv run --locked python -c 'import tomllib; from pathlib import Path; print(tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"])')
           bash scripts/check-release-tag.sh backend "$version"
           bash scripts/release-notes.sh "$GITHUB_REF_NAME" CHANGELOG.md >/dev/null
-      - name: Install just
-        run: |
-          uv tool install rust-just==1.58.0
-          uv tool dir --bin >> "$GITHUB_PATH"
-      - run: just sync
-      - run: just check
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
+      - run: just lint
+
+      # --- Container and package builds --------------------------------------
+      - run: just test-container
+      - run: just build-image
+      - run: just run-container
+      - name: Scan the runtime image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          name: backend-reports
-          path: reports/
-          if-no-files-found: ignore
+          image-ref: kop-backend:local
+          version: v0.76.2
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
       - run: just build
       - uses: actions/upload-artifact@v7
         with:
@@ -48,7 +148,10 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+  # --- Release publication ---------------------------------------------------
+
   release:
+    # publish.yml receives the artifact from this run after verification and build.
     if: startsWith(github.ref, 'refs/tags/backend-v')
     needs: backend
     permissions:
