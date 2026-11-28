@@ -1,23 +1,107 @@
-[project]
-name = "kop"
-version = "0.1.0"
-description = "Агрегатор личного блога для дисциплины «Конструирование программного обеспечения»"
-readme = "README.md"
-requires-python = ">=3.12"
-dependencies = []
+# --- Backend package and dependencies ----------------------------------------
+#
+# Defines the Python distribution, its command-line entry point and the groups
+# of development dependencies. Each analysis tool reads its own config.
+#
+# Related files
+#   - .python-version selects the local interpreter for uv.
+#   - uv.lock records the resolved dependencies used by CI and Docker.
+#   - .cz.release.toml updates the package version and lockfile together.
+#   - docker/Dockerfile builds and installs the wheel.
+#
+# Recipes
+#   `just sync`, `just lock`, `just run`, `just build`, `just bump`.
 
-[project.scripts]
-kop = "kop:main"
+# --- Build backend -----------------------------------------------------------
+# uv_build assembles the wheel and source distribution for `just build`.
 
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]
 build-backend = "uv_build"
 
+# --- Core metadata -----------------------------------------------------------
+# `just bump` updates the version here and in uv.lock via .cz.release.toml.
+
+[project]
+name = "kop"
+version = "0.1.0"
+description = "Personal blog aggregator for the Software Construction course"
+requires-python = ">=3.12"  # Minimum version shared by Ruff and mypy.
+
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]  # Include the license text in distributions.
+
+# Keep the Python classifiers aligned with the CI test matrix in backend.yml.
+classifiers = [
+    "Development Status :: 3 - Alpha",  # Indicates the project maturity.
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",  # Minimum version and runtime image.
+    "Programming Language :: Python :: 3.13",  # Additional CI test-matrix entry.
+    "Programming Language :: Python :: 3 :: Only",
+    "Typing :: Typed",  # Backed by src/kop/py.typed.
+]
+
+# Runtime dependencies are installed in the container.
+dependencies = [
+    "pydantic>=2.14.3,<3",  # Typed models and validation.
+    "pydantic-settings>=2.16.3,<3",  # Load settings from files and the environment.
+]
+
+# --- Console entry points ----------------------------------------------------
+# `just run`, Procfile and docker/Dockerfile launch the installed command.
+
+[project.scripts]
+kop = "kop:main"
+
+# --- Dependency groups -------------------------------------------------------
+# Group development tools by task so CI and Docker can install only the
+# groups they need. `just lock` resolves them in uv.lock, and `dev` collects
+# them for `just sync`.
+
 [dependency-groups]
-dev = [
-    "mypy>=2.3.1,<3",
-    "pytest>=9.1.1,<10",
-    "pytest-cov>=7.1.0,<8",
+
+# `just lint` uses the versions in uv.lock and the configs alongside this file.
+lint = [
+    "grimp>=3.19,<4",  # Provides the import graph used by scripts/import_contracts.py.
+    "import-linter>=2.15,<3",  # Checks contracts in .importlinter.
+    "mypy>=2.3.1,<3",  # Checks types using .mypy.ini.
+    "ruff>=0.16.6,<1",  # Checks and formats Python using .ruff.toml.
+]
+
+# .pytest.toml governs the suite and .coveragerc governs coverage reports.
+test = [
+    "pytest>=9.1.1,<10",  # Discovers and runs the suite.
+    "pytest-asyncio>=1.4,<2",  # Runs async tests and fixtures.
+    "pytest-cov>=7.1.0,<8",  # Measures coverage during pytest runs.
+    "pytest-timeout>=2.4.0,<3",  # Bounds individual test duration.
+    "pytest-xdist>=3.8,<4",  # Enables opt-in parallel test workers.
+]
+
+# Dependency audit uses the exact requirements exported from uv.lock.
+security = ["pip-audit==2.10.1"]
+
+# scripts/metrics.py reuses the lint and test tooling and calls Radon for complexity.
+metrics = [
     "radon>=6.0.1,<7",
-    "ruff>=0.16.6,<1",
+]
+
+# Honcho starts the processes listed in Procfile.
+processes = ["honcho==2.0.0"]
+
+# `just init` migrates legacy dotenv settings into the local TOML file.
+configuration = [
+    "python-dotenv>=1.2,<2",  # Read the old Compose environment file.
+    "tomli-w>=1.2,<2",  # Write migrated settings as TOML.
+]
+
+# Install all developer tools with `just sync`. Runtime dependencies stay in [project].
+dev = [
+    { include-group = "lint" },
+    { include-group = "test" },
+    { include-group = "metrics" },
+    { include-group = "security" },
+    { include-group = "processes" },
+    { include-group = "configuration" },
 ]

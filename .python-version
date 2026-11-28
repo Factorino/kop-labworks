@@ -1,1 +1,12 @@
+# --- Python version pin ------------------------------------------------------
+#
+# uv uses this interpreter for local commands without an explicit Python version.
+#
+# Related files
+#   - pyproject.toml declares the supported minimum.
+#   - backend.yml tests the versions in its matrix.
+#
+# Recipes
+#   `just sync`, `just run`, `just check`.
+
 3.12
