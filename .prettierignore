@@ -1,0 +1,25 @@
+# --- Prettier file selection -------------------------------------------------
+#
+# Defines which files are skipped by the npm format scripts. Use Git ignore
+# pattern syntax and put comments on their own lines.
+#
+# Related files
+#   - .prettierrc.yaml defines formatting for the remaining files.
+#   - package.json exposes format and format:check.
+#
+# Recipes
+#   `just lint`, `just fix`, `just check`.
+
+# --- Generated output --------------------------------------------------------
+# Vite build output.
+/dist/
+
+# npm-generated dependency lockfile.
+/package-lock.json
+
+# --- Shared files ------------------------------------------------------------
+# Shared documents and GitHub settings follow the common file checks on master.
+/README.md
+/CONTRIBUTING.md
+/.github/
+/.pre-commit-config.yaml

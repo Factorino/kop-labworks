@@ -1,0 +1,29 @@
+# --- Prettier configuration --------------------------------------------------
+#
+# Defines formatting for the web client. package.json provides npm scripts
+# that read this file when checking or rewriting source and config files.
+#
+# Related files
+#   - .editorconfig mirrors the line width, indentation and line endings.
+#   - .prettierignore lists generated and shared paths excluded from formatting.
+#
+# Recipes
+#   `just lint`, `just fix`, `just check`.
+
+# --- Defaults ----------------------------------------------------------------
+# Use these in TypeScript, JavaScript, JSON and HTML.
+
+printWidth: 99
+tabWidth: 4
+endOfLine: lf
+trailingComma: all
+
+# --- Format overrides --------------------------------------------------------
+# Follow the same indentation as .editorconfig for YAML and the npm manifest.
+
+overrides:
+  - files:
+      - "*.{yaml,yml}" # Compose files, workflows and tool configs.
+      - "package.json" # npm and Commitizen use two spaces for the manifest.
+    options:
+      tabWidth: 2
