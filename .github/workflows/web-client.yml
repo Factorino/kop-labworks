@@ -1,4 +1,22 @@
+# --- Client checks and release builds ----------------------------------------
+#
+# Runs the client formatting, type, build and audit checks, then verifies
+# the runtime image and creates the static archive. The web-client job
+# provides the required status check.
+#
+# Related files
+#   - .node-version selects Node for actions/setup-node and package.json sets the minimum.
+#   - package-lock.json pins npm dependencies.
+#   - docker/Dockerfile builds the runtime image.
+#   - publish.yml publishes the image and archive once the tag is verified.
+#
+# Recipes
+#   `just sync`, `just check`, `just audit`, `just build-image`,
+#   `just check-image`, `just archive`.
+
 name: Web client
+
+# --- Triggers ----------------------------------------------------------------
 
 on:
   push:
@@ -7,16 +25,29 @@ on:
   pull_request:
     branches: [web-client]
 
+# --- Default permissions -----------------------------------------------------
+
 permissions:
   contents: read
 
+# --- Tool versions -----------------------------------------------------------
+
+env:
+  UV_VERSION: "0.12.5"
+  JUST_VERSION: "1.58.0"
+
+# --- Jobs --------------------------------------------------------------------
+
 jobs:
+  # --- Client checks and artifacts -------------------------------------------
+
   web-client:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
+          # The release check needs tags and the origin/web-client ref.
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v7
@@ -30,21 +61,30 @@ jobs:
           bash scripts/release-notes.sh "$GITHUB_REF_NAME" CHANGELOG.md >/dev/null
       - uses: astral-sh/setup-uv@v10.3.0
         with:
-          version: "0.12.5"
+          version: ${{ env.UV_VERSION }}
+      # uv installs the same version of just as backend.yml.
       - name: Install just
         run: |
-          uv tool install rust-just==1.58.0
+          uv tool install "rust-just==$JUST_VERSION"
           uv tool dir --bin >> "$GITHUB_PATH"
       - run: just sync
       - run: just check
-      - run: tar -czf web-client.tar.gz dist/
+      - run: just audit
+
+      # --- Container and static archive --------------------------------------
+      - run: just build-image
+      - run: just check-image
+      - run: just archive
       - uses: actions/upload-artifact@v7
         with:
           name: web-client-dist
           path: web-client.tar.gz
           if-no-files-found: error
 
+  # --- Release publication ---------------------------------------------------
+
   release:
+    # publish.yml attaches the archive from the successful tagged build.
     if: startsWith(github.ref, 'refs/tags/web-client-v')
     needs: web-client
     permissions:
