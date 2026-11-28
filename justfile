@@ -188,6 +188,24 @@ run:
 build:
     uv build
 
+# --- Version and changelog ---------------------------------------------------
+#
+#   just commit             Compose a commit interactively after review.
+#   just bump               Prepare a version update.
+#   just changelog          Preview release notes.
+
+# Compose a commit interactively after review.
+commit:
+    {{ cz }} commit
+
+# Preview with --dry-run. The version-files-only option leaves Git refs alone.
+bump *args:
+    {{ cz }} --config .cz.release.toml bump --version-files-only "$@"
+
+# Preview the changelog for the next release using Conventional Commits.
+changelog *args:
+    {{ cz }} --config .cz.release.toml changelog --dry-run "$@"
+
 # --- Stage metrics -----------------------------------------------------------
 #
 #   just metrics            Collect metrics after a fresh test run.

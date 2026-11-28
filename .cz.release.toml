@@ -1,0 +1,36 @@
+# --- Commitizen release configuration ----------------------------------------
+#
+# Bumps the backend version and generates changelog entries. The bump
+# recipe writes version files for review before the release tag is created.
+#
+# Related files
+#   - .cz.toml defines the grammar for regular commit checks.
+#   - pyproject.toml and uv.lock receive the new version.
+#   - .changelog.md.j2 formats the tag section read by scripts/release-notes.sh.
+#
+# Recipes
+#   `just bump`, `just changelog`.
+
+# --- Commit convention -------------------------------------------------------
+
+[tool.commitizen]
+name = "cz_conventional_commits"
+
+# --- Versioning --------------------------------------------------------------
+
+version_provider = "uv"  # Update the Python manifest and lockfile together.
+version_scheme = "semver"
+major_version_zero = true
+
+# --- Tag and commit ----------------------------------------------------------
+
+tag_format = "backend-v$version"  # Match backend.yml and the changelog heading.
+annotated_tag = true
+bump_message = "bump: version $current_version -> $new_version"
+
+# --- Changelog ---------------------------------------------------------------
+
+changelog_file = "CHANGELOG.md"
+template = ".changelog.md.j2"
+changelog_incremental = true  # Preserve previous release sections.
+update_changelog_on_bump = true
