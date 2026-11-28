@@ -1,4 +1,20 @@
+# --- Editor configuration ----------------------------------------------------
+#
+# Sets shared editing defaults. Section overrides follow the needs of the
+# corresponding file format and its formatter.
+#
+# Related files
+#   - .gitattributes uses LF for text files.
+#   - .pre-commit-config.yaml enforces line endings, final newlines and whitespace.
+#   - .ruff.toml and .prettierrc.yaml share the corresponding source settings.
+#
+# Recipes
+#   `just lint`, `just fix` and `just pre-commit` use the matching tool rules.
+
 root = true
+
+# --- Defaults ----------------------------------------------------------------
+# Apply to every file; the sections below only override what differs.
 
 [*]
 charset = utf-8
@@ -9,12 +25,34 @@ indent_style = space
 indent_size = 4
 max_line_length = 99
 
+# --- YAML --------------------------------------------------------------------
+# Use the same two-space indentation as Prettier for YAML.
+
 [*.{yml,yaml}]
 indent_size = 2
+
+# --- Frontend ----------------------------------------------------------------
+# Match .prettierrc.yaml in the web-client branch.
+
+[*.{js,jsx,mjs,cjs,ts,tsx,json,css,html}]
+indent_size = 4
+max_line_length = 99
+
+[package.json]
+# Commitizen's npm provider writes two-space indentation.
+indent_size = 2
+
+# --- Markdown ----------------------------------------------------------------
+# Preserve hard line breaks and allow prose to use its own line length.
 
 [*.md]
 trim_trailing_whitespace = false
 max_line_length = off
 
-[{uv.lock,package-lock.json}]
+# --- Generated and legal files -----------------------------------------------
+# Preserve package manager output and the formatting of the license text.
+
+[{*.lock,package-lock.json,LICENSE}]
+insert_final_newline = unset
+trim_trailing_whitespace = unset
 max_line_length = off
