@@ -1,20 +1,53 @@
+// --- TypeScript configuration -----------------------------------------------
+//
+// Type-checks the browser source and the Vite configuration. Vite emits
+// the production bundle after the npm typecheck script passes.
+//
+// Related files
+//   - vite.config.ts defines the same @/ alias for the bundler.
+//   - package.json defines the typecheck and build scripts.
+//
+// Recipes
+//   `just build`, `just check`.
+
 {
     "compilerOptions": {
+        // --- Runtime and module resolution ----------------------------------
+        // Vite bundles ES modules. TypeScript checks the project without emitting files.
         "target": "ES2022",
-        "lib": ["ES2022", "DOM", "DOM.Iterable"],
+        "lib": [
+            "ES2022", // JavaScript APIs available to the configured target.
+            "DOM", // Browser globals and document APIs.
+            "DOM.Iterable" // Iteration support for browser collections.
+        ],
         "module": "ESNext",
         "moduleResolution": "Bundler",
-        "types": ["vite/client"],
+        "types": [
+            "vite/client", // Client modules and import.meta.env.
+            "node" // Node APIs used by vite.config.ts.
+        ],
+        // Keep the alias in sync with resolve.alias in vite.config.ts.
+        "paths": { "@/*": ["./src/*"] },
         "jsx": "react-jsx",
+
+        // --- Strictness -----------------------------------------------------
+        // Surface absent keys and optional values in component and API client types.
         "strict": true,
         "noUncheckedIndexedAccess": true,
         "exactOptionalPropertyTypes": true,
         "noUnusedLocals": true,
         "noUnusedParameters": true,
+
+        // --- Bundler compatibility ------------------------------------------
+        // Vite transpiles each file separately. `npm run typecheck` checks the full program.
         "isolatedModules": true,
         "verbatimModuleSyntax": true,
         "noEmit": true,
         "skipLibCheck": true
     },
-    "include": ["src", "vite.config.ts"]
+    // Check browser code and the build configuration.
+    "include": [
+        "src", // Browser entry point and components.
+        "vite.config.ts" // Bundler and local server settings.
+    ]
 }
