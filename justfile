@@ -1,4 +1,5 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
+set positional-arguments
 
 _default:
     @just --list
@@ -32,5 +33,15 @@ check: lint test-report
 build:
     uv build
 
-metrics: test-report
-    uv run --locked python scripts/metrics.py
+# --- Stage metrics -----------------------------------------------------------
+#
+#   just metrics            Collect metrics after a fresh test run.
+#   just metrics-report     Collect metrics from existing reports.
+
+# Measure a revision locally, including a fresh run of the tests.
+metrics *args: test-report
+    uv run --locked python scripts/metrics.py "$@"
+
+# Collect metrics from the test reports that CI has already generated.
+metrics-report *args:
+    uv run --locked python scripts/metrics.py "$@"
