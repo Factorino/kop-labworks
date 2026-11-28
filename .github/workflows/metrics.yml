@@ -1,0 +1,88 @@
+# --- Backend metrics ---------------------------------------------------------
+#
+# Runs from the default branch after backend tags or on manual dispatch.
+# Checks out the backend revision whose metrics will be recorded.
+#
+# Related files
+#   - scripts/metrics.py reads reports and records a snapshot.
+#   - backend.yml also calls the backend test-report recipe.
+#   - CONTRIBUTING.md describes stage tags and release metrics.
+#
+# Recipes
+#   `just metrics` generates the test reports and collects the metrics.
+
+name: Backend metrics
+
+# --- Triggers and inputs -----------------------------------------------------
+
+on:
+  push:
+    tags:
+      - 'backend-v*'  # Backend release snapshots.
+      - 'stage/backend/*'  # Coursework stage snapshots.
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Backend branch, tag or commit
+        default: backend
+        type: string
+      label:
+        description: Optional snapshot name
+        type: string
+
+# --- Default permissions -----------------------------------------------------
+
+permissions:
+  contents: read
+  actions: read
+
+# --- Jobs --------------------------------------------------------------------
+
+jobs:
+  metrics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Require a backend commit with the metrics collector.
+      - name: Verify that the revision belongs to backend
+        run: |
+          git merge-base --is-ancestor HEAD refs/remotes/origin/backend
+          test -f scripts/metrics.py
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          version: '0.12.5'
+          enable-cache: true
+      - name: Install just
+        run: |
+          uv tool install rust-just==1.58.0
+          uv tool dir --bin >> "$GITHUB_PATH"
+
+      # Use the requested label, a manual revision label or the tag suffix.
+      - name: Collect metrics and test reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SNAPSHOT_LABEL: ${{ inputs.label }}
+        run: |
+          if [[ -n "$SNAPSHOT_LABEL" ]]; then
+            label=$SNAPSHOT_LABEL
+          elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            label="manual-$(git rev-parse --short HEAD)"
+          else
+            label=${GITHUB_REF_NAME##*/}
+          fi
+          just metrics "$label"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: backend-metrics
+          # Include raw test reports and the named metrics snapshot.
+          path: |
+            reports/
+            docs/metrics/
+          if-no-files-found: ignore

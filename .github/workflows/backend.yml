@@ -3,7 +3,7 @@ name: Backend
 on:
   push:
     branches: ['**']
-    tags: ['backend-v*', 'stage/backend/*']
+    tags: ['backend-v*']
   pull_request:
     branches: [backend]
 
@@ -28,17 +28,13 @@ jobs:
         run: |
           version=$(uv run --no-project python -c 'import tomllib; from pathlib import Path; print(tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"])')
           bash scripts/check-release-tag.sh backend "$version"
+          bash scripts/release-notes.sh "$GITHUB_REF_NAME" CHANGELOG.md >/dev/null
       - name: Install just
         run: |
           uv tool install rust-just==1.58.0
           uv tool dir --bin >> "$GITHUB_PATH"
       - run: just sync
       - run: just check
-      - name: Measure the completed stage
-        if: startsWith(github.ref, 'refs/tags/stage/backend/')
-        run: |
-          git merge-base --is-ancestor HEAD refs/remotes/origin/backend
-          uv run --locked python scripts/metrics.py
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
@@ -57,6 +53,8 @@ jobs:
     needs: backend
     permissions:
       contents: write
+      packages: write
     uses: ./.github/workflows/publish.yml
     with:
+      component: backend
       artifact: backend-dist
