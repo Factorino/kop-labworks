@@ -1,0 +1,2 @@
+#!/bin/sh
+exec uvx --from commitizen==4.18.1 cz check --commit-msg-file "$1"

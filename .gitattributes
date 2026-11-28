@@ -1,0 +1,13 @@
+* text=auto eol=lf
+
+*.py text diff=python
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.woff2 binary
+
+uv.lock linguist-generated=true
+package-lock.json linguist-generated=true

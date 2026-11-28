@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Virtual environment
+/.venv/
+
+# Local configuration and working trees
+.env
+.env.*
+!.env.example
+/.worktrees/
+
+# Python checks
+/.mypy_cache/
+/.pytest_cache/
+/.ruff_cache/
+/.coverage
+/reports/
+
+# Web dependencies
+/node_modules/

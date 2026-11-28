@@ -1,0 +1,30 @@
+name: Commit messages
+
+on:
+  pull_request:
+    branches: [master, backend, web-client]
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  commits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          version: "0.12.5"
+      - name: Check commits and pull request title
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          uvx --from commitizen==4.18.1 cz check --rev-range "${BASE_SHA}..${HEAD_SHA}"
+          uvx --from commitizen==4.18.1 cz check --message "$PR_TITLE"
