@@ -1,0 +1,61 @@
+# --- Dependabot configuration ------------------------------------------------
+#
+# GitHub reads this file from the default branch and targets the branch
+# that owns each manifest or Dockerfile. The zero limits pause version-update
+# PRs. Repository settings control security updates separately.
+#
+# Related files
+#   - pyproject.toml and uv.lock define backend dependencies.
+#   - package.json and package-lock.json define client dependencies.
+#   - docker/Dockerfile pins the base images for each component.
+#   - .cz.toml and commits.yml define and validate commit prefixes.
+
+version: 2
+
+# --- Update schedules --------------------------------------------------------
+
+updates:
+  # --- GitHub Actions --------------------------------------------------------
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly, day: monday}
+    open-pull-requests-limit: 0
+    commit-message: {prefix: ci, include: scope}
+    # Group action updates into a single proposal when enabled.
+    groups:
+      actions:
+        patterns: ["*"]  # Include every action dependency.
+
+  # --- Backend ---------------------------------------------------------------
+  # Python runtime and tooling packages.
+  - package-ecosystem: uv
+    directory: /
+    target-branch: backend
+    schedule: {interval: weekly, day: monday}
+    open-pull-requests-limit: 0
+    commit-message: {prefix: chore, include: scope}
+
+  # Container base images for this component.
+  - package-ecosystem: docker
+    directory: /docker
+    target-branch: backend
+    schedule: {interval: weekly, day: monday}
+    open-pull-requests-limit: 0
+    commit-message: {prefix: build, include: scope}
+
+  # --- Web client ------------------------------------------------------------
+  # Browser runtime and build tooling packages.
+  - package-ecosystem: npm
+    directory: /
+    target-branch: web-client
+    schedule: {interval: weekly, day: monday}
+    open-pull-requests-limit: 0
+    commit-message: {prefix: chore, include: scope}
+
+  # Container base images for this component.
+  - package-ecosystem: docker
+    directory: /docker
+    target-branch: web-client
+    schedule: {interval: weekly, day: monday}
+    open-pull-requests-limit: 0
+    commit-message: {prefix: build, include: scope}
