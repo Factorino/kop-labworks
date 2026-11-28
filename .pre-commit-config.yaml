@@ -1,0 +1,122 @@
+# --- Git hook configuration --------------------------------------------------
+#
+# Each worktree supplies this file to Git hooks installed in the shared Git
+# directory. files.yml runs the pre-commit stage in CI. Backend hooks use
+# the tools pinned in uv.lock and run when relevant Python files change.
+#
+# Related files
+#   - .cz.toml defines the grammar used by the commit-msg hook and commits.yml.
+#   - .editorconfig and .gitattributes share the file and newline conventions.
+#   - .ruff.toml, .mypy.ini, .importlinter and .pytest.toml configure the backend checks.
+#   - CONTRIBUTING.md explains hook installation and the required CI checks.
+#
+# Recipes
+#   `just hooks`, `just pre-commit` in the backend and web-client worktrees.
+
+# --- Global settings ---------------------------------------------------------
+
+minimum_pre_commit_version: "4.7.0"
+
+# --- Installed stages --------------------------------------------------------
+# Cheap checks run on commit, the message check on commit-msg, and the test
+# suite on push.
+
+default_install_hook_types:
+  - pre-commit  # Check staged source and repository files.
+  - commit-msg  # Validate the proposed commit message.
+  - pre-push  # Run pytest for relevant backend changes.
+
+# Hooks without an explicit stage run at pre-commit only.
+default_stages:
+  - pre-commit
+
+# --- Hook repositories -------------------------------------------------------
+
+repos:
+  # --- Generic file hygiene --------------------------------------------------
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files  # Check all selected files against the size limit.
+        args: [--enforce-all]
+      - id: check-case-conflict  # Names that collide on case-insensitive filesystems.
+      - id: check-executables-have-shebangs  # Require an interpreter for executable scripts.
+      - id: check-merge-conflict  # Find leftover merge markers outside active merges too.
+        args: [--assume-in-merge]
+      - id: check-symlinks  # Find broken symbolic links.
+      - id: check-json  # Parse standard JSON files.
+        # TypeScript validates its JSON-with-comments config through tsc.
+        exclude: (^|/)tsconfig(\.[^/]+)?\.json$
+      - id: check-toml  # Parse TOML files.
+      - id: check-yaml  # Parse YAML files.
+      - id: detect-private-key  # Identify private key blocks in tracked files.
+      - id: end-of-file-fixer  # Keep one final newline in text files.
+      - id: mixed-line-ending  # Normalize text to LF.
+        args: [--fix=lf]  # Matches `* text=auto eol=lf` in .gitattributes.
+      - id: trailing-whitespace  # Trim trailing whitespace with the Markdown exception.
+        # Two trailing spaces in Markdown are a hard line break, not noise.
+        # The same exception is declared in .editorconfig.
+        args: [--markdown-linebreak-ext=md]
+
+  # --- Commit messages -------------------------------------------------------
+  # Keep rev aligned with COMMITIZEN_VERSION in commits.yml and the justfiles.
+
+  - repo: https://github.com/commitizen-tools/commitizen
+    rev: v4.18.1
+    hooks:
+      - id: commitizen  # Validate messages against .cz.toml.
+
+  # --- Backend tooling -------------------------------------------------------
+  # The hooks use the uv project environment and see its runtime dependencies.
+
+  - repo: local
+    hooks:
+      - id: ruff-check  # Apply lint fixes to changed Python files.
+        name: ruff check
+        entry: uv run --locked ruff check --fix
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+
+      - id: ruff-format  # Format changed Python files.
+        name: ruff format
+        entry: uv run --locked ruff format
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+
+      # Mypy checks all paths declared in .mypy.ini, as in `just lint`.
+      - id: mypy
+        name: mypy
+        entry: uv run --locked mypy
+        language: system
+        files: ^((src|tests|scripts)/.*\.pyi?|\.mypy\.ini|pyproject\.toml|uv\.lock)$
+        pass_filenames: false
+        require_serial: true
+
+      # Import Linter builds the full dependency graph for kop.
+      - id: lint-imports
+        name: import-linter
+        entry: uv run --locked lint-imports
+        language: system
+        files: ^((src|scripts)/.*\.pyi?|\.importlinter|pyproject\.toml|uv\.lock)$
+        pass_filenames: false
+        require_serial: true
+
+      # Match the manifest and lockfile before locked installs in CI and Docker.
+      - id: uv-lock
+        name: uv lock --check
+        entry: uv lock --check
+        language: system
+        files: ^(pyproject\.toml|uv\.lock)$
+        pass_filenames: false
+
+      # Run the backend test suite once at push time for relevant changes.
+      - id: pytest
+        name: pytest
+        entry: uv run --locked pytest
+        language: system
+        files: ^((src|tests)/.*\.pyi?|\.pytest\.toml|pyproject\.toml|uv\.lock)$
+        pass_filenames: false
+        stages: [pre-push]

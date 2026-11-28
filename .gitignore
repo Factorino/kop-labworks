@@ -1,25 +1,219 @@
-# Python
+# --- Git ignore rules --------------------------------------------------------
+#
+# Keeps generated output, local environments, private settings and linked
+# worktrees out of Git in each component. Keep comments on their own lines.
+# A leading slash anchors a pattern to the repository root.
+#
+# Related files
+#   - .gitattributes defines rules for files that enter Git.
+#   - CONTRIBUTING.md describes the working copies.
+#   - .dockerignore selects Docker build inputs for each component.
+#
+# Recipes
+#   `just init`, `just build`, `just check`, `just clean`.
+
+# --- Python and development tools --------------------------------------------
+
+# Bytecode and compiled modules
 __pycache__/
-*.py[cod]
-*.egg-info/
-build/
-dist/
+*.py[codz]
+*$py.class
 
-# Virtual environment
-/.venv/
+*.so
 
-# Local configuration and working trees
+# Packaging and distribution output. Root anchors preserve same-named
+# packages under src/.
+.Python
+/build/
+/develop-eggs/
+/dist/
+/downloads/
+/eggs/
+/.eggs/
+/lib/
+/lib64/
+/parts/
+/sdist/
+/var/
+/wheels/
+/share/python-wheels/
+/*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# PyInstaller build manifests and generated specs
+*.manifest
+*.spec
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+/htmlcov/
+/cover/
+/.tox/
+/.nox/
+/coverage.xml
+/reports/
+/junit.xml
+/nosetests.xml
+.coverage
+.coverage.*
+*.cover
+*.py.cover
+.hypothesis/
+.pytest_cache/
+
+# Translations
+*.mo
+*.pot
+
+# Django local settings, logs and database
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+
+# Flask instance data and asset cache
+/instance/
+.webassets-cache
+
+# Scrapy project cache
+.scrapy
+
+# Sphinx documentation
+docs/_build/
+
+# PyBuilder
+.pybuilder/
+/target/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# IPython
+/profile_default/
+/ipython_config.py
+
+# Package manager environments and generated build directories. The Python
+# version pin and the project lockfiles are tracked.
+.pdm-python
+.pdm-build/
+.pixi
+
+# PEP 582 local packages used by tools such as PDM
+__pypackages__/
+
+# Celery scheduler state
+celerybeat-schedule
+celerybeat.pid
+
+# Redis data. Snapshots, append-only files and daemon PID files.
+*.rdb
+*.aof
+*.pid
+
+# RabbitMQ data. Local broker state.
+/mnesia/
+/rabbitmq/
+/rabbitmq-data/
+
+# ActiveMQ data. Local broker state.
+/activemq-data/
+
+# SageMath parsed files
+*.sage.py
+
+# --- Local environments ------------------------------------------------------
+
+# Dotenv files and local virtual environments. Keep the shared example tracked.
 .env
 .env.*
 !.env.example
+.envrc
+.venv
+/env/
+/venv/
+/ENV/
+/env.bak/
+/venv.bak/
+
+# Spyder project settings
+.spyderproject
+.spyproject
+
+# Rope project settings
+.ropeproject
+
+# mkdocs documentation
+/site
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Pyre type checker
+.pyre/
+
+# pytype static type analyzer
+.pytype/
+
+# Cython debug symbols
+cython_debug/
+
+# Abstra local state and settings
+.abstra/
+
+# Ruff analysis cache
+.ruff_cache/
+
+# pytest-benchmark result storage
+.benchmarks/
+
+# Other tool caches
+.*cache
+
+# PyPI configuration file
+.pypirc
+
+# Marimo
+marimo/_static/
+marimo/_lsp/
+__marimo__/
+
+# Streamlit
+.streamlit/secrets.toml
+
+# --- Node.js (web-client worktree) -------------------------------------------
+# The root dist/ rule also covers the browser bundle in the client worktree.
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.tsbuildinfo
+/coverage/
+/web-client.tar.gz
+
+# --- Local settings and data -------------------------------------------------
+
+# Keep root-level examples in .config/ tracked for `just init`.
+.config/**
+!.config/*.example
+
+# Keep root-level examples in .secrets/ tracked.
+.secrets/*
+!.secrets/*.example
+
+# Logs
+/logs/
+
+# Local service data
+/.dev/
+
+# --- Linked worktrees --------------------------------------------------------
+# CONTRIBUTING.md describes each checkout. Each worktree has a separate index.
 /.worktrees/
-
-# Python checks
-/.mypy_cache/
-/.pytest_cache/
-/.ruff_cache/
-/.coverage
-/reports/
-
-# Web dependencies
-/node_modules/

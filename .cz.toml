@@ -1,2 +1,16 @@
+# --- Commitizen message configuration ----------------------------------------
+#
+# Defines the Conventional Commits grammar for Git hooks, PR validation
+# and the interactive commit command in the component worktrees.
+#
+# Related files
+#   - .pre-commit-config.yaml installs the commit-msg check.
+#   - .github/workflows/commits.yml checks commits and PR titles.
+#   - .github/dependabot.yml uses Conventional Commits prefixes.
+#   - .cz.release.toml controls version bumps in each component.
+#
+# Recipes
+#   `just commit`, `just hooks` in the component worktrees.
+
 [tool.commitizen]
 name = "cz_conventional_commits"

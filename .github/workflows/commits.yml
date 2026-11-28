@@ -1,12 +1,36 @@
+# --- Commit and pull request validation --------------------------------------
+#
+# Validates the commits in a pull request and its title. The title can
+# become the commit subject when GitHub squash-merges the change.
+#
+# Related files
+#   - .cz.toml defines the grammar.
+#   - .pre-commit-config.yaml checks local messages using the same Commitizen version.
+#   - CONTRIBUTING.md describes the required commits check.
+#
+# Recipes
+#   `just commit` opens the local Commitizen prompt.
+
 name: Commit messages
+
+# --- Triggers ----------------------------------------------------------------
 
 on:
   pull_request:
     branches: [master, backend, web-client]
     types: [opened, edited, reopened, synchronize, ready_for_review]
 
+# --- Default permissions -----------------------------------------------------
+
 permissions:
   contents: read
+
+# --- Tool versions -----------------------------------------------------------
+
+env:
+  COMMITIZEN_VERSION: "4.18.1"
+
+# --- Jobs --------------------------------------------------------------------
 
 jobs:
   commits:
@@ -15,16 +39,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # The base/head range needs the commits behind both PR refs.
           fetch-depth: 0
           persist-credentials: false
       - uses: astral-sh/setup-uv@v10.3.0
         with:
           version: "0.12.5"
       - name: Check commits and pull request title
+        # A squash merge can take its subject from the PR title. Pass it as shell data.
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
-          uvx --from commitizen==4.18.1 cz check --rev-range "${BASE_SHA}..${HEAD_SHA}"
-          uvx --from commitizen==4.18.1 cz check --message "$PR_TITLE"
+          uvx --from "commitizen==$COMMITIZEN_VERSION" cz check --rev-range "${BASE_SHA}..${HEAD_SHA}"
+          uvx --from "commitizen==$COMMITIZEN_VERSION" cz check --message "$PR_TITLE"
