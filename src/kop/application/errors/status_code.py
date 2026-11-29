@@ -1,0 +1,35 @@
+from enum import StrEnum, auto
+
+
+class StatusCode(StrEnum):
+    APPLICATION_ERROR = auto()
+    INTERNAL_ERROR = auto()
+    UNEXPECTED_ERROR = auto()
+
+    NOT_FOUND_ERROR = auto()
+    ALREADY_EXISTS_ERROR = auto()
+    CONFLICT_ERROR = auto()
+    STALE_REVISION_ERROR = auto()
+
+    UNKNOWN_MEDIA_REFERENCE_ERROR = auto()
+    MEDIA_TOO_LARGE_ERROR = auto()
+    UNSUPPORTED_MEDIA_ERROR = auto()
+
+    UNSUPPORTED_CHANNEL_TYPE_ERROR = auto()
+    CHANNEL_INACTIVE_ERROR = auto()
+    CHANNEL_ERROR = auto()
+    CHANNEL_TRANSIENT_ERROR = auto()
+    CHANNEL_RATE_LIMITED_ERROR = auto()
+    CHANNEL_PERMANENT_ERROR = auto()
+    CHANNEL_AUTH_ERROR = auto()
+
+    AUTHENTICATION_ERROR = auto()
+    MISSING_CREDENTIALS_ERROR = auto()
+    INVALID_CREDENTIALS_ERROR = auto()
+    INVALID_SESSION_ERROR = auto()
+    SESSION_EXPIRED_ERROR = auto()
+    ACCOUNT_DISABLED_ERROR = auto()
+
+    ACCESS_DENIED_ERROR = auto()
+    SELF_MODIFICATION_ERROR = auto()
+    WRONG_CURRENT_PASSWORD_ERROR = auto()
