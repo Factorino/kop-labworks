@@ -45,6 +45,12 @@ classifiers = [
 
 # Runtime dependencies are installed in the container.
 dependencies = [
+    "dishka>=1.10.1,<2",  # Assemble command dependencies and manage their scopes.
+    "fastapi>=0.141.1,<1",  # Serve the HTTP API and its OpenAPI schema.
+    "python-multipart>=0.0.32,<1",  # Parse media uploads.
+    "rich>=14.3,<16",  # Format console output without changing command results.
+    "structlog>=26.1,<27",  # Bind request and delivery context to logs.
+    "typer>=0.27.2,<1",  # Parse operator commands and prompt for passwords.
     "pydantic>=2.14.3,<3",  # Typed models and validation.
     "pydantic-settings>=2.16.3,<3",  # Load settings from files and the environment.
 ]
