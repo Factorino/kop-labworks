@@ -79,10 +79,9 @@ fixable = ["ALL"]
 unfixable = []
 
 # --- Import sorting ----------------------------------------------------------
-# Replaces isort. `known-first-party` must be renamed together with the package.
+# Replaces isort. Ruff identifies project imports from the source roots.
 
 [lint.isort]
-known-first-party = ["kop"]
 combine-as-imports = true
 force-sort-within-sections = true
 lines-after-imports = 2
@@ -152,24 +151,23 @@ ignore-variadic-names = true
 # --- Per-path relaxations ----------------------------------------------------
 # Order: architectural layers, then tests, then plain filename patterns.
 #
-# Caution: `*` crosses `/` in these patterns. "src/kop/*.py" would match
-# nested files too, so there is no way to target a single directory level.
+# Use a package wildcard under src to share layer rules across packages.
 
 [lint.per-file-ignores]
-# The project's current command-line entry point writes to stdout.
+# The scaffold entry point writes to stdout.
 "src/kop/__init__.py" = ["T201"]
 
 # Business layers can omit public docstrings when names and types suffice.
-"src/kop/domain/**/*.py" = ["D101", "D102", "D103"]
-"src/kop/application/**/*.py" = ["D101", "D102", "D103"]
+"src/*/domain/**/*.py" = ["D101", "D102", "D103"]
+"src/*/application/**/*.py" = ["D101", "D102", "D103"]
 
 # Adapters and the composition root: signatures are documentation enough.
-"src/kop/presentation/**/*.py" = ["D101", "D102", "D103"]
-"src/kop/infrastructure/**/*.py" = ["D101", "D102", "D103"]
-"src/kop/main/**/*.py" = ["D101", "D102", "D103"]
+"src/*/presentation/**/*.py" = ["D101", "D102", "D103"]
+"src/*/infrastructure/**/*.py" = ["D101", "D102", "D103"]
+"src/*/main/**/*.py" = ["D101", "D102", "D103"]
 
-# CLI constants include display text about passwords.
-"src/kop/presentation/cli/constants.py" = ["D101", "D102", "D103", "S105"]
+# Alembic discovers timestamped files by revision ID.
+"src/*/infrastructure/database/migrations/versions/*.py" = ["D415", "N999"]
 
 # Tests assert, print and take unused fixture arguments by design.
 "tests/**/*.py" = [
