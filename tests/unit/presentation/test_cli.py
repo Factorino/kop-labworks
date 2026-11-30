@@ -7,6 +7,7 @@ from uuid import UUID
 
 import pytest
 from redis.asyncio import Redis
+from rich.text import Text
 from sqlalchemy.ext.asyncio import AsyncSession
 from typer.testing import CliRunner, Result
 
@@ -69,8 +70,10 @@ def test_help_skips_config_and_dependencies(tmp_path: Path) -> None:
     invalid: Result = runner.invoke(app, ["--config", missing, "db", "current"])
 
     assert root.exit_code == users.exit_code == 0
-    assert "Database schema migrations" in root.stdout
-    assert all(option in users.stdout for option in ("--username", "--password", "--unblock"))
+    assert "Database schema migrations" in Text.from_ansi(root.stdout).plain
+    help_text: str = Text.from_ansi(users.stdout).plain
+    for option in ("--username", "--password", "--unblock"):
+        assert option in help_text
     assert invalid.exit_code == 2
     assert "Configuration file not found" in invalid.stderr
 
