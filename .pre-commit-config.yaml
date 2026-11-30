@@ -40,6 +40,11 @@ repos:
     hooks:
       - id: check-added-large-files  # Check all selected files against the size limit.
         args: [--enforce-all]
+        exclude: ^uv\.lock$
+      - id: check-added-large-files  # Allow platform-specific hashes in the generated lockfile.
+        name: check uv.lock size
+        args: [--enforce-all, --maxkb=1024]
+        files: ^uv\.lock$
       - id: check-case-conflict  # Names that collide on case-insensitive filesystems.
       - id: check-executables-have-shebangs  # Require an interpreter for executable scripts.
       - id: check-merge-conflict  # Find leftover merge markers outside active merges too.

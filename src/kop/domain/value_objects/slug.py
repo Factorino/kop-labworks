@@ -7,7 +7,7 @@ from kop.domain.value_objects.base import ValueObject, value_object
 
 @value_object
 class Slug(ValueObject):
-    _MAX_LENGTH: ClassVar[int] = 120
+    MAX_LENGTH: ClassVar[int] = 120
     _PATTERN: ClassVar[re.Pattern[str]] = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
     value: str
@@ -26,10 +26,10 @@ class Slug(ValueObject):
         self._validate_characters()
 
     def _validate_length(self) -> None:
-        if len(self.value) > self._MAX_LENGTH:
+        if len(self.value) > self.MAX_LENGTH:
             raise ValidationError(
                 subject=self._type_name,
-                reason=f"must not exceed {self._MAX_LENGTH} characters",
+                reason=f"must not exceed {self.MAX_LENGTH} characters",
             )
 
     def _validate_characters(self) -> None:

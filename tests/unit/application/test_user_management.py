@@ -186,6 +186,7 @@ async def test_operator_bootstraps_and_recovers_an_account(
 
     assert target.is_active
     assert target.password_hash == new_hash
+    users.find_by_username.assert_awaited_once_with(target.username, for_update=True)
     users.update.assert_awaited_once_with(target)
     sessions.revoke_all.assert_awaited_once_with(_USER_ID)
 

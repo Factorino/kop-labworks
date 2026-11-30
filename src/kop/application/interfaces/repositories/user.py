@@ -14,8 +14,13 @@ class IUserRepository(Protocol):
         """Lock the account until the surrounding transaction ends when requested."""
 
     @abstractmethod
-    async def find_by_username(self, username: Username) -> User | None:
-        """Return the account matching the normalized username if it exists."""
+    async def find_by_username(
+        self,
+        username: Username,
+        *,
+        for_update: bool = False,
+    ) -> User | None:
+        """Return the account by normalized username, locking it when requested."""
 
     @abstractmethod
     async def exists_by_username(self, username: Username) -> bool:

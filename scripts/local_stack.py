@@ -13,11 +13,12 @@
 """Initialize and run the infrastructure used by local development."""
 
 from argparse import ArgumentParser
+from base64 import urlsafe_b64encode
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
 import os
 from pathlib import Path
-from secrets import token_hex
+from secrets import token_bytes, token_hex
 import subprocess
 import sys
 from tempfile import NamedTemporaryFile
@@ -27,7 +28,9 @@ from dotenv import dotenv_values
 import tomli_w
 
 from kop.main.config import (
+    DEFAULT_CHANNEL_KEYS,
     DEFAULT_CONFIG_FILE,
+    DEFAULT_CSRF_SECRET,
     DEFAULT_DATABASE_SECRET,
     DEFAULT_RABBITMQ_SECRET,
     Config,
@@ -74,7 +77,13 @@ _LEGACY_SETTINGS: Final = {
 
 
 def _initialize() -> None:
-    paths = (DEFAULT_CONFIG_FILE, DEFAULT_DATABASE_SECRET, DEFAULT_RABBITMQ_SECRET)
+    paths = (
+        DEFAULT_CONFIG_FILE,
+        DEFAULT_DATABASE_SECRET,
+        DEFAULT_RABBITMQ_SECRET,
+        DEFAULT_CSRF_SECRET,
+        DEFAULT_CHANNEL_KEYS,
+    )
     if all(path.is_file() for path in paths):
         return
 
@@ -90,6 +99,9 @@ def _initialize() -> None:
         rabbitmq_password = legacy.get("RABBITMQ_PASSWORD")
         password = rabbitmq_password.encode() if rabbitmq_password else _new_password()
         _write_if_missing(DEFAULT_RABBITMQ_SECRET, password)
+    for path in (DEFAULT_CSRF_SECRET, DEFAULT_CHANNEL_KEYS):
+        if not path.exists():
+            _write_if_missing(path, urlsafe_b64encode(token_bytes(32)) + b"\n")
     if not DEFAULT_CONFIG_FILE.exists():
         _write_if_missing(DEFAULT_CONFIG_FILE, _initial_settings(legacy))
 

@@ -15,6 +15,7 @@
 # --- PostgreSQL --------------------------------------------------------------
 
 [database]
+# host = "127.0.0.1"  # PostgreSQL address used by host-side commands.
 # username = "kop"  # Role created when the PostgreSQL volume is initialized.
 # database = "kop"  # Default application database.
 # port = 54320  # Loopback port for host connections.
@@ -23,12 +24,51 @@
 # --- Redis -------------------------------------------------------------------
 
 [redis]
+# host = "127.0.0.1"  # Redis address used by host-side commands.
 # port = 56379  # Loopback port for host connections.
+# db = 0  # Logical database that holds account sessions.
+# password_file = ".secrets/redis_pwd.txt"  # Optional Redis authentication.
+
+# --- Account passwords -------------------------------------------------------
+
+[password]
+# rounds = 12  # Bcrypt cost factor.
+# pepper_file = ".secrets/password_pepper.txt"  # Reuse the old value when migrating accounts.
 
 # --- RabbitMQ ----------------------------------------------------------------
 
 [rabbitmq]
+# host = "127.0.0.1"  # RabbitMQ address used by host processes.
 # username = "kop"  # Broker user created when the volume is initialized.
 # port = 56720  # Loopback port for AMQP connections.
 # management_port = 15672  # Loopback port for the management UI.
 # password_file = ".secrets/rabbitmq_pwd.txt"  # Password file for the broker user.
+
+# --- HTTP API ----------------------------------------------------------------
+
+[server]
+# host = "127.0.0.1"
+# port = 8000
+
+[api]
+# docs_enabled = true
+# trace_header = "X-Trace-Id"
+
+[session]
+# trusted_origins = ["http://127.0.0.1:5173"]  # Browser clients at another origin.
+# csrf_secret_file = ".secrets/csrf_key.txt"
+# cookie_secure = true
+
+# --- Publications and delivery ------------------------------------------------
+
+[media]
+# root = "var/media"
+# max_upload_bytes = 10485760
+
+[security]
+# credentials_keys_file = ".secrets/channel_keys.txt"  # Newest key on the first line.
+
+[delivery]
+# heartbeat_dir = "var/heartbeat"
+# relay_poll_seconds = 2
+# reaper_interval_seconds = 30
