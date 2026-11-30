@@ -41,7 +41,7 @@
 | Команда | Результат |
 | --- | --- |
 | `just build-image` | Собрать `kop-backend:local` через `docker/docker-compose.yml` |
-| `just run-container` | Запустить `kop` в контейнере до завершения команды |
+| `just run-container` | Запустить `kop-cli` в контейнере до завершения команды |
 | `just test-container` | Запустить весь набор тестов на установленном wheel через `docker/docker-compose.testing.yml` |
 
 Эти команды выполняются в `backend.yml` перед созданием релизного артефакта.
@@ -75,7 +75,7 @@ just processes
 ## Служебный CLI
 
 `just run` выводит справку. Команды можно вызвать через `just run …`,
-`uv run --locked kop …` или установленный `kop-cli`.
+`uv run --locked kop-cli …` или установленный `kop-cli`.
 `--config <путь>` перед группой команд выбирает TOML-файл, а
 `db` и `users` принимают собственный `--help`.
 
@@ -97,6 +97,10 @@ just processes
 `.config/compose.env`, а пароль PostgreSQL из `.config/pg_pwd.txt`. Существующие
 файлы остаются на месте. Оба режима Compose для разработки используют
 модель `Config`.
+
+Группа разработки `configuration` нужна для `just init`. `python-dotenv`
+читает старый `.config/compose.env`, а `tomli-w` записывает перенесённые
+значения в TOML. Модель приложения загружает настройки через `pydantic-settings`.
 
 От высшего приоритета к низшему значения берутся из аргументов `Config(...)`,
 вложенных переменных `APP__<РАЗДЕЛ>__<ПОЛЕ>`, выбранного TOML и значений по

@@ -98,4 +98,4 @@ LABEL org.opencontainers.image.title="kop-backend" \
 
 USER app
 
-CMD ["kop"]
+CMD ["kop-cli"]

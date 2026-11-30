@@ -71,7 +71,6 @@ dependencies = [
 # `just run`, Procfile and docker/Dockerfile launch the installed command.
 
 [project.scripts]
-kop = "kop.main.cli.entrypoint:main"
 kop-cli = "kop.main.cli.entrypoint:main"
 kop-api = "kop.main.api.entrypoint:main"
 kop-worker = "kop.main.worker.entrypoint:main"
@@ -112,7 +111,7 @@ metrics = [
 # Honcho starts the processes listed in Procfile.
 processes = ["honcho==2.0.0"]
 
-# `just init` migrates legacy dotenv settings into the local TOML file.
+# `scripts/local_stack.py` uses these tools to migrate legacy settings during `just init`.
 configuration = [
     "python-dotenv>=1.2,<2",  # Read the old Compose environment file.
     "tomli-w>=1.2,<2",  # Write migrated settings as TOML.

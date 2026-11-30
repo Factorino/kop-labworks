@@ -163,7 +163,7 @@ build-image:
     {{ compose }} build --build-arg VERSION="$(uv version --short)" \
         --build-arg VCS_REF="$(git rev-parse HEAD)" backend
 
-# Run the installed kop command in the runtime image.
+# Run the installed kop-cli command in the runtime image.
 run-container:
     {{ compose }} run --rm --no-deps -T backend
 
@@ -178,7 +178,7 @@ processes *names:
 
 # Run the entry point declared under project.scripts in pyproject.toml.
 run *args:
-    uv run --locked kop "$@"
+    uv run --locked kop-cli "$@"
 
 # --- Package build -----------------------------------------------------------
 #
