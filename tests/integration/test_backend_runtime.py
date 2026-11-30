@@ -30,6 +30,7 @@ from kop.main.config import (
     DeliveryConfig,
     MediaConfig,
     PasswordConfig,
+    PoolConfig,
     RabbitMQConfig,
     RedisConfig,
     SecurityConfig,
@@ -72,6 +73,7 @@ def config(tmp_path: Path) -> Config:
             username=database.username or "kop",
             database=database.database or "kop",
             password=SecretStr(database.password or ""),
+            pool=PoolConfig(size=1, max_overflow=0, timeout=2),
         ),
         redis=RedisConfig(host=redis.host or "127.0.0.1", port=redis.port or 6379),
         rabbitmq=RabbitMQConfig(
