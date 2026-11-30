@@ -177,8 +177,8 @@ processes *names:
     uv run --locked honcho start "$@"
 
 # Run the entry point declared under project.scripts in pyproject.toml.
-run:
-    uv run --locked kop
+run *args:
+    uv run --locked kop "$@"
 
 # --- Package build -----------------------------------------------------------
 #

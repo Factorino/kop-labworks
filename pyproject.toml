@@ -71,7 +71,11 @@ dependencies = [
 # `just run`, Procfile and docker/Dockerfile launch the installed command.
 
 [project.scripts]
-kop = "kop:main"
+kop = "kop.main.cli.entrypoint:main"
+kop-cli = "kop.main.cli.entrypoint:main"
+kop-api = "kop.main.api.entrypoint:main"
+kop-worker = "kop.main.worker.entrypoint:main"
+kop-relay = "kop.main.relay.entrypoint:main"
 
 # --- Dependency groups -------------------------------------------------------
 # Group development tools by task so CI and Docker can install only the

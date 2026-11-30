@@ -154,9 +154,6 @@ ignore-variadic-names = true
 # Use a package wildcard under src to share layer rules across packages.
 
 [lint.per-file-ignores]
-# The scaffold entry point writes to stdout.
-"src/kop/__init__.py" = ["T201"]
-
 # Business layers can omit public docstrings when names and types suffice.
 "src/*/domain/**/*.py" = ["D101", "D102", "D103"]
 "src/*/application/**/*.py" = ["D101", "D102", "D103"]
