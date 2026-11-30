@@ -2,10 +2,9 @@ from collections.abc import AsyncIterator
 from datetime import timedelta
 import random
 
-from aio_pika.abc import AbstractRobustConnection
-from aio_pika.connection import make_url
 from cryptography.fernet import Fernet, MultiFernet
 from dishka import BaseScope, Provider, Scope, provide, provide_all
+from dishka.dependency_source import CompositeDependencySource
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,11 +21,8 @@ from kop.application.interfaces.common.clock import IClock
 from kop.application.interfaces.common.id_generator import IIdGenerator
 from kop.application.interfaces.common.transaction_manager import AbstractTransactionManager
 from kop.application.interfaces.messaging.outbox import IOutbox, IOutboxRelayStore, OutboxMessageId
-from kop.application.interfaces.messaging.task_broker import ITaskBroker
 from kop.application.interfaces.notifications.event_notifier import IEventNotifier
 from kop.application.interfaces.notifications.event_stream import IAdminEventStream
-from kop.application.interfaces.readers.channel import IChannelReader
-from kop.application.interfaces.readers.delivery import IDeliveryReader
 from kop.application.interfaces.repositories.channel import IChannelRepository
 from kop.application.interfaces.repositories.media import IMediaRepository
 from kop.application.interfaces.repositories.post import IPostRepository
@@ -40,32 +36,19 @@ from kop.application.services.retry_policy import RetryPolicy
 from kop.domain.identifiers import ChannelId, PostTargetId
 from kop.infrastructure.common.id_generator import UUIDv7Generator
 from kop.infrastructure.database.outbox import SAOutbox
-from kop.infrastructure.database.readers.channel import SAChannelReader
-from kop.infrastructure.database.readers.delivery import SADeliveryReader
-from kop.infrastructure.database.repositories.channel import SAChannelRepository
-from kop.infrastructure.database.repositories.post_target import SAPostTargetRepository
-from kop.infrastructure.messaging.rabbitmq import RabbitTaskBroker, connect
 from kop.infrastructure.notifications.pg_listener import PgAdminEventHub
 from kop.infrastructure.notifications.pg_notifier import PgEventNotifier
 from kop.infrastructure.security.credentials_store import FernetChannelCredentialsStore
 from kop.main.channels import build_channel_registry
-from kop.main.config import ChannelsConfig, DeliveryConfig, RabbitMQConfig, SecurityConfig
+from kop.main.config.channels import ChannelsConfig
+from kop.main.config.delivery import DeliveryConfig
+from kop.main.config.security import SecurityConfig
 
 
 class DeliveryAdaptersProvider(Provider):
     scope: BaseScope | None = Scope.APP
 
-    @provide
-    def credentials_cipher(self, config: SecurityConfig) -> MultiFernet:
-        return MultiFernet([Fernet(key) for key in config.read_credentials_keys()])
-
-    @provide
-    def retry_policy(self, config: DeliveryConfig) -> RetryPolicy:
-        return RetryPolicy(
-            max_attempts=config.max_attempts,
-            base_delay=timedelta(seconds=config.base_delay_seconds),
-            max_delay=timedelta(seconds=config.max_delay_seconds),
-        )
+    scheduler: CompositeDependencySource = provide(DeliveryScheduler, scope=Scope.REQUEST)
 
     @provide
     def channel_id_generator(self) -> IIdGenerator[ChannelId]:
@@ -78,39 +61,6 @@ class DeliveryAdaptersProvider(Provider):
     @provide
     def outbox_id_generator(self) -> IIdGenerator[OutboxMessageId]:
         return UUIDv7Generator[OutboxMessageId]()
-
-    @provide
-    async def http_client(self, config: ChannelsConfig) -> AsyncIterator[AsyncClient]:
-        async with AsyncClient(
-            timeout=config.telegram.timeout_seconds,
-            follow_redirects=False,
-        ) as client:
-            yield client
-
-    @provide
-    def channel_registry(
-        self,
-        http: AsyncClient,
-        config: ChannelsConfig,
-        media_storage: IMediaStorage,
-    ) -> IChannelRegistry:
-        return build_channel_registry(http, config, media_storage)
-
-    @provide(scope=Scope.REQUEST)
-    def channel_repository(self, session: AsyncSession) -> IChannelRepository:
-        return SAChannelRepository(session)
-
-    @provide(scope=Scope.REQUEST)
-    def target_repository(self, session: AsyncSession) -> IPostTargetRepository:
-        return SAPostTargetRepository(session)
-
-    @provide(scope=Scope.REQUEST)
-    def credentials_store(
-        self,
-        session: AsyncSession,
-        cipher: MultiFernet,
-    ) -> IChannelCredentialsStore:
-        return FernetChannelCredentialsStore(session, cipher)
 
     @provide(scope=Scope.REQUEST)
     def outbox_adapter(
@@ -132,29 +82,44 @@ class DeliveryAdaptersProvider(Provider):
     def event_notifier(self, session: AsyncSession) -> IEventNotifier:
         return PgEventNotifier(session)
 
-    scheduler = provide(DeliveryScheduler, scope=Scope.REQUEST)
+
+class PublishingProvider(Provider):
+    scope: BaseScope | None = Scope.APP
+
+    @provide
+    def credentials_cipher(self, config: SecurityConfig) -> MultiFernet:
+        return MultiFernet([Fernet(key) for key in config.read_credentials_keys()])
+
+    @provide
+    async def http_client(self, config: ChannelsConfig) -> AsyncIterator[AsyncClient]:
+        async with AsyncClient(
+            timeout=config.telegram.timeout_seconds,
+            follow_redirects=False,
+        ) as client:
+            yield client
+
+    @provide
+    def channel_registry(
+        self,
+        http: AsyncClient,
+        config: ChannelsConfig,
+        media_storage: IMediaStorage,
+    ) -> IChannelRegistry:
+        return build_channel_registry(http, config, media_storage)
+
+    @provide(scope=Scope.REQUEST)
+    def credentials_store(
+        self,
+        session: AsyncSession,
+        cipher: MultiFernet,
+    ) -> IChannelCredentialsStore:
+        return FernetChannelCredentialsStore(session, cipher)
 
 
 class DeliveryApiProvider(Provider):
     scope: BaseScope | None = Scope.REQUEST
 
-    @provide(scope=Scope.APP)
-    def event_hub(self) -> PgAdminEventHub:
-        return PgAdminEventHub()
-
-    @provide(scope=Scope.APP)
-    def event_stream(self, hub: PgAdminEventHub) -> IAdminEventStream:
-        return hub
-
-    @provide
-    def channel_reader(self, session: AsyncSession) -> IChannelReader:
-        return SAChannelReader(session)
-
-    @provide
-    def delivery_reader(self, session: AsyncSession) -> IDeliveryReader:
-        return SADeliveryReader(session)
-
-    interactors = provide_all(
+    interactors: CompositeDependencySource = provide_all(
         CreateChannel,
         UpdateChannel,
         ListChannels,
@@ -164,39 +129,31 @@ class DeliveryApiProvider(Provider):
         AuthorizeEventStream,
     )
 
+    @provide(scope=Scope.APP)
+    def event_hub(self) -> PgAdminEventHub:
+        return PgAdminEventHub()
+
+    @provide(scope=Scope.APP)
+    def event_stream(self, hub: PgAdminEventHub) -> IAdminEventStream:
+        return hub
+
 
 class RelayProvider(Provider):
-    scope: BaseScope | None = Scope.APP
+    scope: BaseScope | None = Scope.REQUEST
 
-    @provide
-    async def broker_connection(
-        self,
-        config: RabbitMQConfig,
-    ) -> AsyncIterator[AbstractRobustConnection]:
-        connection = await open_broker(config)
-        try:
-            yield connection
-        finally:
-            await connection.close()
-
-    @provide
-    async def task_broker(
-        self,
-        connection: AbstractRobustConnection,
-        registry: IChannelRegistry,
-        config: RabbitMQConfig,
-    ) -> ITaskBroker:
-        return await RabbitTaskBroker.open(
-            connection,
-            sorted(registry.types()),
-            delivery_limit=config.delivery_limit,
-        )
-
-    interactors = provide_all(DispatchOutbox, ReapStuckDeliveries, scope=Scope.REQUEST)
+    interactors: CompositeDependencySource = provide_all(DispatchOutbox, ReapStuckDeliveries)
 
 
 class WorkerProvider(Provider):
     scope: BaseScope | None = Scope.REQUEST
+
+    @provide(scope=Scope.APP)
+    def retry_policy(self, config: DeliveryConfig) -> RetryPolicy:
+        return RetryPolicy(
+            max_attempts=config.max_attempts,
+            base_delay=timedelta(seconds=config.base_delay_seconds),
+            max_delay=timedelta(seconds=config.max_delay_seconds),
+        )
 
     @provide
     def sync_post_target(
@@ -226,14 +183,3 @@ class WorkerProvider(Provider):
             clock=clock,
             transaction_manager=transaction_manager,
         )
-
-
-async def open_broker(config: RabbitMQConfig) -> AbstractRobustConnection:
-    url = make_url(
-        host=config.host,
-        port=config.port,
-        login=config.username,
-        password=config.read_password().get_secret_value(),
-        virtualhost=config.virtual_host,
-    )
-    return await connect(str(url))

@@ -1,17 +1,23 @@
+from typing import Final
+
 import uvicorn
 
-from kop.main.config import Config
-from kop.main.logging import configure_logging
+from kop.main.config.config import Config
+from kop.main.logging import build_log_config
+
+
+_APP_FACTORY: Final[str] = "kop.main.api.app:app_factory"
 
 
 def main() -> None:
-    """Serve the HTTP API using the configured bind address."""
-    configure_logging()
-    config = Config.load()
+    config: Config = Config.load()
     uvicorn.run(
-        "kop.main.api.app:app_factory",
+        _APP_FACTORY,
         factory=True,
         host=config.server.host,
         port=config.server.port,
+        workers=config.server.workers,
+        reload=config.server.reload,
+        log_config=build_log_config(config.logging, config.service),
         access_log=False,
     )

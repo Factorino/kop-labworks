@@ -35,10 +35,10 @@ from kop.main.config import (
     SecurityConfig,
     SessionConfig,
 )
-from kop.main.di import delivery
-from kop.main.di.runtime import database_conninfo, database_url
-from kop.main.relay.entrypoint import run_relay
-from kop.main.worker.entrypoint import run_worker
+from kop.main.di.providers import delivery
+from kop.main.di.providers.database import database_conninfo, database_url
+from kop.main.relay.service import run_relay
+from kop.main.worker.service import run_worker
 from kop.presentation.api.routes.admin import events as events_route
 from kop.presentation.api.security.csrf import CSRF_HEADER_NAME
 from kop.presentation.api.security.session_cookie import SESSION_COOKIE_NAME
