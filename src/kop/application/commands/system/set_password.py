@@ -37,7 +37,7 @@ class SetPassword(Interactor[SetPasswordRequest, None]):
     @override
     async def execute(self, request: SetPasswordRequest) -> None:
         username = Username(value=request.username)
-        user: User | None = await self._user_repo.find_by_username(username)
+        user: User | None = await self._user_repo.find_by_username(username, for_update=True)
         if user is None:
             raise UserNotFoundError(field="username", value=str(username))
 

@@ -28,6 +28,9 @@ class AbstractTransactionManager(ABC):
         try:
             yield self
             await self.commit()
-        except BaseException:
-            await self.rollback()
+        except BaseException as error:
+            try:
+                await self.rollback()
+            except Exception as rollback_error:  # noqa: BLE001
+                error.add_note(f"Rollback failed: {rollback_error}")
             raise
