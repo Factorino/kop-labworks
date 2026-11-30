@@ -1,4 +1,5 @@
 from dishka import BaseScope, Provider, Scope, provide, provide_all
+from dishka.dependency_source import CompositeDependencySource
 
 from kop.application.commands.auth.change_password import ChangePassword
 from kop.application.commands.auth.login import Login
@@ -32,13 +33,13 @@ from kop.application.queries.users.get_user import GetUser
 from kop.application.queries.users.list_users import ListUsers
 from kop.application.services.access import AccessService
 from kop.domain.identifiers import MediaId
-from kop.main.config import MediaConfig
+from kop.main.config.media import MediaConfig
 
 
 class AuthInteractorsProvider(Provider):
     scope: BaseScope | None = Scope.REQUEST
 
-    interactors = provide_all(
+    interactors: CompositeDependencySource = provide_all(
         Login,
         Logout,
         LogoutEverywhere,
@@ -52,7 +53,7 @@ class AuthInteractorsProvider(Provider):
 class UserInteractorsProvider(Provider):
     scope: BaseScope | None = Scope.REQUEST
 
-    interactors = provide_all(
+    interactors: CompositeDependencySource = provide_all(
         CreateUser,
         UpdateUser,
         DeleteUser,
@@ -66,7 +67,7 @@ class UserInteractorsProvider(Provider):
 class PostInteractorsProvider(Provider):
     scope: BaseScope | None = Scope.REQUEST
 
-    interactors = provide_all(
+    interactors: CompositeDependencySource = provide_all(
         CreatePost,
         UpdatePost,
         PublishPost,
@@ -106,4 +107,6 @@ class PostInteractorsProvider(Provider):
 class PublicInteractorsProvider(Provider):
     scope: BaseScope | None = Scope.REQUEST
 
-    interactors = provide_all(GetPublishedPost, ListPublishedPosts, GetMediaFile)
+    interactors: CompositeDependencySource = provide_all(
+        GetPublishedPost, ListPublishedPosts, GetMediaFile
+    )

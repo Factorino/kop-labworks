@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 def run_migrations() -> None:
     get_url: object = context.config.attributes.get(MIGRATION_URL_FACTORY)
     if not callable(get_url):
-        raise TypeError("Run migrations through kop db")
+        raise TypeError("Run migrations through kop-cli db")
     url: URL = get_url()
     engine: Engine = create_engine(url, poolclass=NullPool)
     try:

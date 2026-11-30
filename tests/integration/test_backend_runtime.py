@@ -30,15 +30,16 @@ from kop.main.config import (
     DeliveryConfig,
     MediaConfig,
     PasswordConfig,
+    PoolConfig,
     RabbitMQConfig,
     RedisConfig,
     SecurityConfig,
     SessionConfig,
 )
-from kop.main.di import delivery
-from kop.main.di.runtime import database_conninfo, database_url
-from kop.main.relay.entrypoint import run_relay
-from kop.main.worker.entrypoint import run_worker
+from kop.main.di.providers import delivery
+from kop.main.di.providers.database import database_conninfo, database_url
+from kop.main.relay.service import run_relay
+from kop.main.worker.service import run_worker
 from kop.presentation.api.routes.admin import events as events_route
 from kop.presentation.api.security.csrf import CSRF_HEADER_NAME
 from kop.presentation.api.security.session_cookie import SESSION_COOKIE_NAME
@@ -72,6 +73,7 @@ def config(tmp_path: Path) -> Config:
             username=database.username or "kop",
             database=database.database or "kop",
             password=SecretStr(database.password or ""),
+            pool=PoolConfig(size=1, max_overflow=0, timeout=2),
         ),
         redis=RedisConfig(host=redis.host or "127.0.0.1", port=redis.port or 6379),
         rabbitmq=RabbitMQConfig(

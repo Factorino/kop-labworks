@@ -5,7 +5,7 @@
 # the TOML, and CONFIG_FILE can select a different file.
 #
 # Related files
-#   - src/kop/main/config.py defines the defaults and reads the settings.
+#   - src/kop/main/config/ defines the defaults and reads the settings.
 #   - scripts/local_stack.py supplies these values to Docker Compose.
 #   - .secrets/ holds the password files. Relative paths start at the working directory.
 #
@@ -20,6 +20,14 @@
 # database = "kop"  # Default application database.
 # port = 54320  # Loopback port for host connections.
 # password_file = ".secrets/pg_pwd.txt"  # Password file for the database role.
+# echo = false  # Log SQL statements at INFO with bound parameters hidden.
+
+[database.pool]
+# size = 5  # Connections kept in the pool per process.
+# max_overflow = 10  # Extra connections allowed while the pool is busy.
+# timeout = 30  # Seconds to wait for an available connection.
+# recycle = 1800  # Connection age in seconds before replacement. Use -1 to disable.
+# pre_ping = true  # Check that a connection is alive at checkout.
 
 # --- Redis -------------------------------------------------------------------
 
@@ -43,32 +51,73 @@
 # port = 56720  # Loopback port for AMQP connections.
 # management_port = 15672  # Loopback port for the management UI.
 # password_file = ".secrets/rabbitmq_pwd.txt"  # Password file for the broker user.
+# virtual_host = "/"
+# prefetch = 10
+# delivery_limit = 5
 
 # --- HTTP API ----------------------------------------------------------------
+
+[service]
+# name = "kop-labworks"  # Service identifier in logs.
+# title = "Personal blog aggregator"  # Title shown in the OpenAPI schema.
+# version = "0.1.0"  # Defaults to the installed package version.
+# environment = "local"  # local, development, testing, staging, or production.
+# debug = false  # Show unhandled error tracebacks in API responses during development.
 
 [server]
 # host = "127.0.0.1"
 # port = 8000
+# workers = 1  # If omitted, Uvicorn uses WEB_CONCURRENCY or one process.
+# reload = false  # Restart the API process on source changes.
 
 [api]
 # docs_enabled = true
 # trace_header = "X-Trace-Id"
+# require_trace_id = false
+# readiness_timeout_seconds = 1.0
+# cors_max_age_seconds = 600  # Browser cache duration for successful preflight responses.
 
 [session]
 # trusted_origins = ["http://127.0.0.1:5173"]  # Browser clients at another origin.
 # csrf_secret_file = ".secrets/csrf_key.txt"
 # cookie_secure = true
+# idle_ttl_minutes = 720
+# absolute_ttl_hours = 168
+# touch_interval_seconds = 60
 
 # --- Publications and delivery ------------------------------------------------
 
 [media]
 # root = "var/media"
 # max_upload_bytes = 10485760
+# max_image_pixels = 50000000
+
+[channels.telegram]
+# api_base_url = "https://api.telegram.org"
+# timeout_seconds = 30
+
+[channels.vk]
+# api_base_url = "https://api.vk.com/method"
+# api_version = "5.199"
+# timeout_seconds = 30
+# requests_per_second = 3
 
 [security]
 # credentials_keys_file = ".secrets/channel_keys.txt"  # Newest key on the first line.
 
 [delivery]
+# max_attempts = 6
+# base_delay_seconds = 10
+# max_delay_seconds = 600
+# lease_seconds = 300
 # heartbeat_dir = "var/heartbeat"
+# relay_batch_size = 100
 # relay_poll_seconds = 2
 # reaper_interval_seconds = 30
+
+# --- Process logs ------------------------------------------------------------
+
+[logging]
+# level = "INFO"
+# json_format = true  # Set false for readable terminal output.
+# file_path = "var/log/kop.jsonl"  # Optional JSON log. Use external file rotation.

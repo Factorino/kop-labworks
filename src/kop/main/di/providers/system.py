@@ -8,7 +8,7 @@ from kop.application.interfaces.system.dependency_probe import IDependencyProbe
 from kop.application.queries.system.check_readiness import CheckReadiness
 from kop.infrastructure.auth.redis_probe import RedisProbe
 from kop.infrastructure.database.probe import SADatabaseProbe
-from kop.main.config import Config
+from kop.main.config.api import APIConfig
 
 
 class SystemProvider(Provider):
@@ -16,9 +16,9 @@ class SystemProvider(Provider):
 
     @provide
     def probes(
-        self, engine: AsyncEngine, redis: Redis, config: Config
+        self, engine: AsyncEngine, redis: Redis, config: APIConfig
     ) -> Sequence[IDependencyProbe]:
-        timeout = config.api.readiness_timeout_seconds
+        timeout: float = config.readiness_timeout_seconds
         return (
             SADatabaseProbe(engine, timeout_seconds=timeout),
             RedisProbe(redis, timeout_seconds=timeout),

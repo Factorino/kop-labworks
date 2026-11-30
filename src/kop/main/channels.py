@@ -7,13 +7,13 @@ from kop.application.interfaces.storage.media_storage import IMediaStorage
 from kop.infrastructure.channels.registry import StaticChannelRegistry
 from kop.infrastructure.channels.telegram.publisher import TelegramPublisher
 from kop.infrastructure.channels.vk.publisher import VkPublisher
-from kop.main.config import ChannelsConfig
+from kop.main.config.channels import ChannelsConfig
 
 
 if TYPE_CHECKING:
     from kop.application.interfaces.channels.publisher import IChannelPublisher
 
-CHANNEL_TYPES: Final = ("telegram", "vk")
+CHANNEL_TYPES: Final[tuple[str, ...]] = ("telegram", "vk")
 
 
 # The only place that lists the supported channel types.

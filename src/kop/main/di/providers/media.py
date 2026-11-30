@@ -4,7 +4,7 @@ from kop.application.interfaces.media.image_inspector import IImageInspector
 from kop.application.interfaces.storage.media_storage import IMediaStorage
 from kop.infrastructure.media.pillow_inspector import PillowImageInspector
 from kop.infrastructure.storage.filesystem import FileSystemMediaStorage
-from kop.main.config import MediaConfig
+from kop.main.config.media import MediaConfig
 
 
 class MediaProvider(Provider):

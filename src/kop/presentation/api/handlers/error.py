@@ -1,9 +1,10 @@
 from collections.abc import Mapping
+from traceback import format_exception
 from types import MappingProxyType
 from typing import Any, Final
 
 from fastapi import Request, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel
 import structlog
 
@@ -77,7 +78,9 @@ class ErrorResponse(BaseModel):
     detail: dict[str, Any] = {}
 
 
-async def error_handler(_request: Request, exception: Exception) -> JSONResponse:
+async def error_handler(
+    _request: Request, exception: Exception, *, debug: bool = False
+) -> Response:
     error: AppError = exception if isinstance(exception, AppError) else UnexpectedError()
     error_status_code: int = _get_error_status_code(error)
 
@@ -89,6 +92,11 @@ async def error_handler(_request: Request, exception: Exception) -> JSONResponse
     ).model_dump(mode="json")
 
     _log_error(exception, error_status_code, error_response)
+
+    if debug and not isinstance(exception, AppError):
+        return PlainTextResponse(
+            "".join(format_exception(exception)), status_code=error_status_code
+        )
 
     return JSONResponse(
         status_code=error_status_code,

@@ -18,7 +18,7 @@ from kop.domain.value_objects.password import PasswordHash
 from kop.infrastructure.database.models.user import UserORM
 from kop.main.cli import container
 from kop.main.cli.entrypoint import app
-from kop.main.di import runtime
+from kop.main.di.providers import auth, database
 from kop.presentation.cli.commands.database import IMigrator
 
 
@@ -57,7 +57,7 @@ def migrator(monkeypatch: pytest.MonkeyPatch) -> NonCallableMagicMock:
 def session(monkeypatch: pytest.MonkeyPatch) -> NonCallableMagicMock:
     adapter: NonCallableMagicMock = create_autospec(AsyncSession, instance=True)
     adapter.__aenter__.return_value = adapter
-    monkeypatch.setattr(runtime, "AsyncSession", Mock(return_value=adapter))
+    monkeypatch.setattr(database, "AsyncSession", Mock(return_value=adapter))
     return adapter
 
 
@@ -178,7 +178,7 @@ def test_set_password_reuses_the_stored_role_and_unblocks(
     redis: MagicMock = MagicMock(spec=Redis)
     redis.__aenter__.return_value = redis
     redis.smembers = AsyncMock(return_value=set())
-    monkeypatch.setattr(runtime, "Redis", Mock(return_value=redis))
+    monkeypatch.setattr(auth, "Redis", Mock(return_value=redis))
 
     result: Result = CliRunner().invoke(
         app,
