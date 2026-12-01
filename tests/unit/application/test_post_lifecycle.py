@@ -1,3 +1,5 @@
+# --- UNIT: Post edits, transitions and read use cases -----------------------
+
 from datetime import datetime
 from typing import TYPE_CHECKING, Final
 from unittest.mock import NonCallableMagicMock, create_autospec
@@ -61,6 +63,7 @@ _CONTENT: Final[PostContentDTO] = PostContentDTO(
 )
 
 
+# UNIT-84
 async def test_post_edits_and_transitions_reconcile_public_revisions(
     *,
     access: AccessService,
@@ -108,6 +111,7 @@ async def test_post_edits_and_transitions_reconcile_public_revisions(
 
     assert published.status is PostStatus.PUBLISHED
     assert published.published_at == now
+
     scheduler.reconcile_post.assert_awaited_once_with(post, now)
 
     change: UpdatePostRequest = UpdatePostRequest(
@@ -118,13 +122,17 @@ async def test_post_edits_and_transitions_reconcile_public_revisions(
         content=_CONTENT,
     )
     result: UpdatePostResponse = await edit.execute(change)
+
     assert result.changed
     assert (result.revision, result.slug) == (published.revision + 1, "updated")
+
     repository.exists_by_slug.assert_awaited_once_with(Slug(value="updated"), exclude=_POST_ID)
     assert scheduler.reconcile_post.await_count == 2
+
     unchanged: UpdatePostResponse = await edit.execute(
         UpdatePostRequest(post_id=_POST_ID, revision=result.revision)
     )
+
     assert not unchanged.changed
 
     with pytest.raises(StaleRevisionError):
@@ -140,6 +148,7 @@ async def test_post_edits_and_transitions_reconcile_public_revisions(
         transaction_manager=transaction_manager,
     )
     assert (await unpublish.execute(transition)).status is PostStatus.UNPUBLISHED
+
     delete: DeletePost = DeletePost(
         access=access,
         identity_provider=identity,
@@ -149,11 +158,14 @@ async def test_post_edits_and_transitions_reconcile_public_revisions(
         transaction_manager=transaction_manager,
     )
     assert (await delete.execute(transition)).deleted
+
     with pytest.raises(PostNotFoundError):
         await publish.execute(transition)
+
     assert scheduler.reconcile_post.await_count == 4
 
 
+# UNIT-85
 async def test_admin_reads_post_and_public_reads_normalize_slug_and_keep_cursor(
     access: AccessService,
     identity: NonCallableMagicMock,
@@ -186,6 +198,7 @@ async def test_admin_reads_post_and_public_reads_normalize_slug_and_keep_cursor(
 
     get_post: GetPost = GetPost(access, identity, reader)
     assert (await get_post.execute(GetPostRequest(post_id=_POST_ID))).post == post
+
     result: ListPostsResponse = await ListPosts(access, identity, reader).execute(
         ListPostsRequest()
     )
@@ -208,6 +221,7 @@ async def test_admin_reads_post_and_public_reads_normalize_slug_and_keep_cursor(
     get: GetPublishedPost = GetPublishedPost(public_reader)
     assert (await get.execute(GetPublishedPostRequest(slug=" A-POST "))).post == public
     public_reader.find_by_slug.assert_awaited_once_with(Slug(value="a-post"))
+
     with pytest.raises(PostNotFoundError):
         await get.execute(GetPublishedPostRequest(slug="absent"))
     with pytest.raises(PostNotFoundError):
@@ -215,6 +229,7 @@ async def test_admin_reads_post_and_public_reads_normalize_slug_and_keep_cursor(
 
     request: ListPublishedPostsRequest = ListPublishedPostsRequest()
     listing: ListPublishedPostsResponse = await ListPublishedPosts(public_reader).execute(request)
+
     assert listing.page.has_next
     assert listing.page.next_cursor == "next-cursor"
     public_reader.list_posts.assert_awaited_once_with(request.pagination)

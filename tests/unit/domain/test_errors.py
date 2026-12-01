@@ -1,3 +1,5 @@
+# --- UNIT: Domain error definitions -----------------------------------------
+
 from collections.abc import Mapping
 from types import MappingProxyType
 from typing import ClassVar, Final
@@ -27,6 +29,7 @@ _INHERITED_CODE: Final[str] = "inherits_only"
 _SHADOWED_TEMPLATE_ERROR: Final[str] = "order the bases"
 
 
+# UNIT-31
 def test_message_is_formatted_from_fields() -> None:
     exception: ValidationError = ValidationError(subject=_SUBJECT, reason=_REASON)
 
@@ -34,6 +37,7 @@ def test_message_is_formatted_from_fields() -> None:
     assert exception.args == (_FORMATTED_MESSAGE,)
 
 
+# UNIT-32
 def test_context_holds_fields_without_reserved_attributes() -> None:
     exception: ValidationError = ValidationError(subject=_SUBJECT, reason=_REASON)
     exception.add_note(_DIAGNOSTIC_NOTE)
@@ -41,17 +45,20 @@ def test_context_holds_fields_without_reserved_attributes() -> None:
     assert exception.context == _EXPECTED_CONTEXT
 
 
+# UNIT-33
 def test_unformatted_message_is_kept_verbatim() -> None:
     exception: AppError = AppError(msg=_LITERAL_MESSAGE, fmt=False)
 
     assert str(exception) == _LITERAL_MESSAGE
 
 
+# UNIT-34
 def test_code_identifies_the_error_class() -> None:
     assert ValidationError(subject=_SUBJECT).code == _VALIDATION_CODE
     assert DomainError().code == _DOMAIN_CODE
 
 
+# UNIT-35
 def test_template_referring_to_unknown_field_is_rejected() -> None:
     with pytest.raises(TypeError, match=_UNKNOWN_FIELD_ERROR):
 
@@ -60,6 +67,7 @@ def test_template_referring_to_unknown_field_is_rejected() -> None:
             msg: str = _UNKNOWN_FIELD_TEMPLATE
 
 
+# UNIT-36
 def test_shadowed_template_of_later_base_is_rejected() -> None:
     @error
     class KindError(DomainError):

@@ -1,3 +1,5 @@
+# --- UNIT: Database provider and pool configuration -------------------------
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -12,27 +14,30 @@ from kop.main.di.providers import database
 
 
 if TYPE_CHECKING:
+    from dishka import AsyncContainer
     import pytest
 
 
+# UNIT-115
 async def test_container_shares_engine_with_configured_pool(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    factory = Mock(wraps=create_async_engine)
+    factory: Mock = Mock(wraps=create_async_engine)
     monkeypatch.setattr(database, "create_async_engine", factory)
-    settings = DatabaseConfig(
+    settings: DatabaseConfig = DatabaseConfig(
         password=SecretStr("tests-only"),
         pool=PoolConfig(size=2, max_overflow=0, timeout=4, recycle=-1, pre_ping=False),
         echo=True,
     )
-    container = create_container(Config(database=settings))
+    container: AsyncContainer = create_container(Config(database=settings))
     try:
-        engine = await container.get(AsyncEngine)
+        engine: AsyncEngine = await container.get(AsyncEngine)
         async with container() as request:
-            session = await request.get(AsyncSession)
+            session: AsyncSession = await request.get(AsyncSession)
             assert session.bind is engine
+
         async with container() as another_request:
-            other_session = await another_request.get(AsyncSession)
+            other_session: AsyncSession = await another_request.get(AsyncSession)
             assert other_session is not session
             assert other_session.bind is engine
     finally:

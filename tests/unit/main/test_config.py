@@ -1,3 +1,5 @@
+# --- UNIT: Backend settings and source precedence ---------------------------
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -13,22 +15,24 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
+# UNIT-109
 def test_config_file_selection_and_setting_precedence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("CONFIG_FILE", raising=False)
     monkeypatch.delenv("APP__SERVER__PORT", raising=False)
-    default = tmp_path / ".config" / "settings.toml"
+    default: Path = tmp_path / ".config" / "settings.toml"
     default.parent.mkdir()
     default.write_text("[server]\nport = 8100\n", encoding="utf-8")
-    selected = tmp_path / "selected.toml"
+    selected: Path = tmp_path / "selected.toml"
     selected.write_text('[server]\nhost = "192.0.2.1"\nport = 8200\n', encoding="utf-8")
 
     assert Config.load().server.port == 8100
 
     monkeypatch.setenv("CONFIG_FILE", str(selected))
     monkeypatch.setenv("APP__SERVER__PORT", "8300")
+
     assert Config.load().server == ServerConfig(host="192.0.2.1", port=8300)
     assert Config.load(path=default).server == ServerConfig(port=8300)
     assert Config(server=ServerConfig(port=8400)).server.port == 8400
@@ -39,10 +43,11 @@ def test_config_file_selection_and_setting_precedence(
     assert Config.load().server.host == "192.0.2.1"
 
 
+# UNIT-110
 def test_pool_settings_merge_toml_and_nested_environment(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    settings = tmp_path / "pool.toml"
+    settings: Path = tmp_path / "pool.toml"
     settings.write_text(
         "[database.pool]\nsize = 3\nmax_overflow = 2\nrecycle = -1\n",
         encoding="utf-8",
@@ -54,19 +59,29 @@ def test_pool_settings_merge_toml_and_nested_environment(
     )
 
 
+# UNIT-111
 @pytest.mark.parametrize(
-    ("field", "value"), [("size", 0), ("max_overflow", -1), ("timeout", 0), ("recycle", -2)]
+    ("field", "value"),
+    [("size", 0), ("max_overflow", -1), ("timeout", 0), ("recycle", -2)],
+    ids=(
+        "zero-size",
+        "negative-overflow",
+        "zero-timeout",
+        "invalid-recycle",
+    ),
 )
 def test_pool_rejects_invalid_limits(field: str, value: int) -> None:
     with pytest.raises(ValidationError, match=field):
         PoolConfig.model_validate({field: value})
 
 
+# UNIT-112
 def test_server_rejects_reload_with_multiple_workers() -> None:
     with pytest.raises(ValidationError, match="reload cannot be combined with multiple workers"):
         ServerConfig(workers=2, reload=True)
 
 
+# UNIT-113
 def test_service_fields_load_from_toml_and_environment(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -86,6 +101,7 @@ def test_service_fields_load_from_toml_and_environment(
     )
 
 
+# UNIT-114
 def test_production_settings_reject_debug_reload_and_insecure_cookies() -> None:
     with pytest.raises(ValidationError, match=r"service\.debug must be off in production"):
         ServiceConfig(environment=Environment.PRODUCTION, debug=True)

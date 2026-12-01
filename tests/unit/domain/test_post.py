@@ -1,3 +1,5 @@
+# --- UNIT: Post revision and publication lifecycle --------------------------
+
 from datetime import datetime, timedelta
 from typing import Final, Protocol
 from uuid import uuid4
@@ -48,6 +50,7 @@ def image_content() -> PostContent:
     return PostContent(blocks=(ImageBlock(media_id=MediaId(uuid4())),))
 
 
+# UNIT-40
 def test_a_post_can_be_published_only_with_content(post: Post) -> None:
     editor: UserId = UserId(uuid4())
     now: datetime = post.updated_at + _TIME_STEP
@@ -61,6 +64,7 @@ def test_a_post_can_be_published_only_with_content(post: Post) -> None:
     assert post.updated_at == post.created_at
 
 
+# UNIT-41
 def test_edit_changes_the_revision_only_when_values_change(
     post: Post,
     image_content: PostContent,
@@ -77,12 +81,14 @@ def test_edit_changes_the_revision_only_when_values_change(
     assert post.updated_by == editor
 
     later: datetime = now + _TIME_STEP
+
     assert not post.edit(editor=editor, now=later, title=title, slug=slug, content=image_content)
     assert not post.edit(editor=editor, now=later)
     assert post.revision == _EDITED_REVISION
     assert post.updated_at == now
 
 
+# UNIT-42
 def test_partial_edit_preserves_equal_and_omitted_values(post: Post) -> None:
     original_title: PostTitle = post.title
     original_content: PostContent = post.content
@@ -100,6 +106,7 @@ def test_partial_edit_preserves_equal_and_omitted_values(post: Post) -> None:
     assert post.revision == _EDITED_REVISION
 
 
+# UNIT-43
 def test_publication_lifecycle_keeps_the_first_publication_time(
     post: Post,
     image_content: PostContent,
@@ -120,6 +127,7 @@ def test_publication_lifecycle_keeps_the_first_publication_time(
 
     post.unpublish(editor=editor, now=later)
     assert (post.status, post.is_public) == (PostStatus.UNPUBLISHED, False)
+
     post.publish(editor=editor, now=later)
     assert post.is_public
     assert post.published_at == published_at

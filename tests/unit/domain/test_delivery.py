@@ -1,3 +1,5 @@
+# --- UNIT: Delivery state and channel domain rules --------------------------
+
 from collections.abc import Mapping
 from datetime import datetime, timedelta
 from types import MappingProxyType
@@ -57,12 +59,16 @@ def target(fixed_time: datetime) -> PostTarget:
     )
 
 
+# UNIT-18
 def test_delivery_reconciles_a_change_made_during_publication(target: PostTarget) -> None:
     now: datetime = target.updated_at
+
     assert target.follow(public=True, revision=_INITIAL_REVISION, now=now)
     assert (target.sync_state, target.next_action) == (SyncState.PENDING, SyncAction.PUBLISH)
+
     target.mark_queued(now)
     assert (target.sync_state, target.can_start) == (SyncState.QUEUED, True)
+
     target.start(now)
 
     assert not target.follow(public=True, revision=_UPDATED_REVISION, now=now)
@@ -92,6 +98,7 @@ def test_delivery_reconciles_a_change_made_during_publication(target: PostTarget
 
     assert target.follow(public=False, revision=_UPDATED_REVISION, now=now)
     assert target.next_action is SyncAction.DELETE
+
     target.start(now)
     assert not target.complete(SyncAction.DELETE, now, revision=_UPDATED_REVISION)
     assert (target.desired, target.sync_state) == (DesiredPresence.ABSENT, SyncState.SYNCED)
@@ -104,6 +111,7 @@ def test_delivery_reconciles_a_change_made_during_publication(target: PostTarget
     assert target.published_at == now
 
 
+# UNIT-19
 def test_external_copy_with_unknown_revision_is_edited(target: PostTarget) -> None:
     target.external_id = _EXTERNAL_ID
 
@@ -111,14 +119,17 @@ def test_external_copy_with_unknown_revision_is_edited(target: PostTarget) -> No
     assert target.next_action is SyncAction.EDIT
 
 
+# UNIT-20
 def test_deselection_before_publication_leaves_no_work(target: PostTarget) -> None:
     now: datetime = target.updated_at
+
     assert target.want_present(_INITIAL_REVISION, now)
     target.deselect(now)
     assert not target.follow(public=True, revision=_INITIAL_REVISION, now=now)
     assert (target.desired, target.next_action) == (DesiredPresence.ABSENT, None)
 
     assert not target.settle(now)
+
     target.mark_queued(now)
     assert (target.sync_state, target.attempts, target.can_start) == (
         SyncState.SYNCED,
@@ -131,6 +142,7 @@ def test_deselection_before_publication_leaves_no_work(target: PostTarget) -> No
     assert target.next_action is SyncAction.PUBLISH
 
 
+# UNIT-21
 def test_retry_schedule_and_attempt_count(target: PostTarget) -> None:
     now: datetime = target.updated_at
     retry_at: datetime = now + _TIME_STEP
@@ -152,6 +164,7 @@ def test_retry_schedule_and_attempt_count(target: PostTarget) -> None:
         None,
         _SECOND_ATTEMPT,
     )
+
     target.fail(_RATE_LIMIT_ERROR, retry_at, retry_at=retry_at, count_attempt=False)
     assert target.attempts == _FIRST_ATTEMPT
 
@@ -169,6 +182,7 @@ def test_retry_schedule_and_attempt_count(target: PostTarget) -> None:
     assert target.retry(retry_at)
 
 
+# UNIT-22
 def test_relay_can_mark_a_failed_delivery_as_queued(target: PostTarget) -> None:
     now: datetime = target.updated_at
     retry_at: datetime = now + _TIME_STEP
@@ -182,6 +196,7 @@ def test_relay_can_mark_a_failed_delivery_as_queued(target: PostTarget) -> None:
     assert target.attempts == _FIRST_ATTEMPT
 
 
+# UNIT-23
 def test_late_completion_after_abandonment_is_accepted(target: PostTarget) -> None:
     now: datetime = target.updated_at
     later: datetime = now + _TIME_STEP
@@ -208,6 +223,7 @@ def test_late_completion_after_abandonment_is_accepted(target: PostTarget) -> No
     assert target.is_published
 
 
+# UNIT-24
 def test_delivery_rejects_invalid_transitions(target: PostTarget) -> None:
     now: datetime = target.updated_at
     with pytest.raises(DeliveryStateError, match=_START_ERROR):
@@ -224,6 +240,7 @@ def test_delivery_rejects_invalid_transitions(target: PostTarget) -> None:
     assert target.sync_state is SyncState.SYNCED
 
 
+# UNIT-25
 def test_a_channel_accepts_an_adapter_type_and_tracks_changes(fixed_time: datetime) -> None:
     later: datetime = fixed_time + _TIME_STEP
     channel: Channel = Channel(
@@ -236,12 +253,15 @@ def test_a_channel_accepts_an_adapter_type_and_tracks_changes(fixed_time: dateti
     )
 
     assert str(channel.type) == _NORMALIZED_CHANNEL_TYPE
+
     with pytest.raises(ValidationError, match=_CHANNEL_TYPE_ERROR):
         ChannelType(value=_INVALID_CHANNEL_TYPE)
 
     channel.rename(_RENAMED_CHANNEL_TITLE, later)
     assert (channel.title, channel.updated_at) == (_RENAMED_CHANNEL_TITLE, later)
+
     channel.deactivate(later)
     assert (channel.is_active, channel.updated_at) == (False, later)
+
     channel.activate(later)
     assert (channel.is_active, channel.updated_at) == (True, later)

@@ -1,3 +1,5 @@
+# --- UNIT: Sign-in and session use cases ------------------------------------
+
 from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Final
@@ -50,6 +52,7 @@ def session(administrator: User, now: datetime) -> Session:
     )
 
 
+# UNIT-63
 async def test_login_and_password_change_keep_only_the_current_session(
     identity: NonCallableMagicMock,
     access: AccessService,
@@ -74,6 +77,7 @@ async def test_login_and_password_change_keep_only_the_current_session(
 
     assert result.session == login_session
     assert result.user.username == "administrator"
+
     users.find_by_username.assert_awaited_once_with(Username(value="administrator"))
     users.find_by_id.assert_awaited_once_with(administrator.id, for_update=True)
     sessions.issue.assert_awaited_once_with(administrator.id, request.client)
@@ -86,11 +90,13 @@ async def test_login_and_password_change_keep_only_the_current_session(
     await change.execute(new_password)
 
     assert administrator.password_hash == _NEW_HASH
+
     hasher.hash.assert_awaited_once_with(PlainPassword(value=_NEW_PASSWORD))
     sessions.revoke_all.assert_awaited_once_with(administrator.id, keep=session.id)
     users.update.assert_awaited_once_with(administrator)
 
 
+# UNIT-64
 async def test_login_uses_dummy_verification_for_unknown_and_invalid_names(
     access: AccessService,
     transaction_manager: AbstractTransactionManager,
@@ -110,6 +116,7 @@ async def test_login_uses_dummy_verification_for_unknown_and_invalid_names(
     sessions.issue.assert_not_awaited()
 
 
+# UNIT-65
 async def test_login_checks_password_before_revealing_that_an_account_is_blocked(
     access: AccessService,
     administrator: User,
@@ -133,7 +140,8 @@ async def test_login_checks_password_before_revealing_that_an_account_is_blocked
     sessions.issue.assert_not_awaited()
 
 
-@pytest.mark.parametrize("removed", [True, False])
+# UNIT-66
+@pytest.mark.parametrize("removed", [True, False], ids=("deleted-account", "changed-password"))
 async def test_login_checks_the_account_again_before_issuing_a_session(
     access: AccessService,
     administrator: User,
@@ -157,6 +165,7 @@ async def test_login_checks_the_account_again_before_issuing_a_session(
     sessions.issue.assert_not_awaited()
 
 
+# UNIT-67
 async def test_session_commands_keep_scope_to_the_current_account(
     identity: NonCallableMagicMock,
     session: Session,

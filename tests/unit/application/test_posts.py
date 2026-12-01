@@ -1,3 +1,5 @@
+# --- UNIT: Post creation, slugs and media -----------------------------------
+
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Final
 from unittest.mock import NonCallableMagicMock, create_autospec
@@ -37,7 +39,10 @@ _POST_ID: Final[PostId] = PostId(UUID(int=1))
 _MEDIA_ID: Final[MediaId] = MediaId(UUID(int=2))
 
 
-@pytest.mark.parametrize("requested_slug", [None, "my-post"])
+# UNIT-86
+@pytest.mark.parametrize(
+    "requested_slug", [None, "my-post"], ids=("generated-slug", "explicit-slug")
+)
 async def test_create_post_handles_slug_conflicts_and_resolves_media(
     requested_slug: str | None,
 ) -> None:
@@ -82,6 +87,7 @@ async def test_create_post_handles_slug_conflicts_and_resolves_media(
 
         assert result.post_id == _POST_ID
         assert result.slug == "my-post-2"
+
         slug_generator.generate.assert_called_with(PostTitle(value="My post"), suffix=2)
         post: Post = posts.add.await_args.args[0]
         assert PostContentDTO.from_domain(post.content) == content

@@ -1,3 +1,5 @@
+# --- UNIT: Password validation and representation ---------------------------
+
 from typing import Final
 
 import pytest
@@ -24,18 +26,25 @@ _INVALID_PASSWORDS: Final[tuple[str, ...]] = (
 )
 
 
+# UNIT-37
 def test_a_password_is_kept_exactly_as_it_was_typed() -> None:
     password: PlainPassword = PlainPassword(value=_PADDED_PASSWORD)
 
     assert password.value == _PADDED_PASSWORD
 
 
-@pytest.mark.parametrize(_VALUE_PARAMETER, _INVALID_PASSWORDS)
+# UNIT-38
+@pytest.mark.parametrize(
+    _VALUE_PARAMETER,
+    _INVALID_PASSWORDS,
+    ids=("too-short", "too-long", "missing-uppercase", "missing-lowercase", "missing-digit"),
+)
 def test_a_password_below_the_policy_is_refused(value: str) -> None:
     with pytest.raises(ValidationError, match=_VALIDATION_ERROR):
         PlainPassword(value=value)
 
 
+# UNIT-39
 def test_a_password_never_appears_in_its_own_text() -> None:
     password: PlainPassword = PlainPassword(value=_VALID_PASSWORD)
 

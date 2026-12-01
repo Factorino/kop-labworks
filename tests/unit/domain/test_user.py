@@ -1,3 +1,5 @@
+# --- UNIT: Account roles, permissions and lifecycle -------------------------
+
 from collections.abc import Mapping
 from datetime import datetime
 from types import MappingProxyType
@@ -68,12 +70,18 @@ def user(fixed_time: datetime) -> User:
 # --- Username ----------------------------------------------------------------
 
 
+# UNIT-44
 def test_username_is_lowercased_and_trimmed() -> None:
     assert Username(value=_PADDED_USERNAME).value == _NORMALIZED_USERNAME
     assert Username(value=_UPPERCASE_USERNAME) == Username(value=_NORMALIZED_USERNAME)
 
 
-@pytest.mark.parametrize(_USERNAME_PARAMETER, _INVALID_USERNAMES)
+# UNIT-45
+@pytest.mark.parametrize(
+    _USERNAME_PARAMETER,
+    _INVALID_USERNAMES,
+    ids=("too-short", "too-long", "space", "dot", "non-ascii", "empty"),
+)
 def test_username_rejects_what_cannot_be_signed_in_with(value: str) -> None:
     with pytest.raises(ValidationError, match=_USERNAME_ERROR):
         Username(value=value)
@@ -82,12 +90,26 @@ def test_username_rejects_what_cannot_be_signed_in_with(value: str) -> None:
 # --- Roles and permissions ---------------------------------------------------
 
 
+# UNIT-46
 def test_staff_groups_the_assignable_roles() -> None:
     assert UserRole.STAFF is UserRole.MODERATOR | UserRole.ADMIN
     assert frozenset(_EXPECTED_ASSIGNABLE_ROLES) == ASSIGNABLE_ROLES
 
 
-@pytest.mark.parametrize(_PERMISSION_PARAMETERS, _PERMISSION_CASES)
+# UNIT-47
+@pytest.mark.parametrize(
+    _PERMISSION_PARAMETERS,
+    _PERMISSION_CASES,
+    ids=(
+        "admin-manages-staff",
+        "admin-deletes-posts",
+        "moderator-manages-posts",
+        "moderator-views-drafts",
+        "moderator-cannot-manage-staff",
+        "moderator-cannot-delete-posts",
+        "no-role-cannot-view-drafts",
+    ),
+)
 def test_permissions_granted_to_each_role(
     role: UserRole,
     permission: Permission,
@@ -97,12 +119,14 @@ def test_permissions_granted_to_each_role(
     assert PermissionService().has(role, permission) is expected
 
 
+# UNIT-48
 def test_a_composite_role_is_granted_what_its_members_are() -> None:
     granted: Permission = PermissionService().granted(UserRole.STAFF)
 
     assert granted is Permission.ALL
 
 
+# UNIT-49
 def test_grants_are_a_value_a_test_can_replace() -> None:
     service: PermissionService = PermissionService(_CUSTOM_GRANTS)
 
@@ -113,12 +137,16 @@ def test_grants_are_a_value_a_test_can_replace() -> None:
 # --- The account itself ------------------------------------------------------
 
 
-@pytest.mark.parametrize(_ROLE_PARAMETER, _EXPECTED_ASSIGNABLE_ROLES)
+# UNIT-50
+@pytest.mark.parametrize(_ROLE_PARAMETER, _EXPECTED_ASSIGNABLE_ROLES, ids=("moderator", "admin"))
 def test_an_account_can_hold_any_assignable_role(role: UserRole, fixed_time: datetime) -> None:
     assert _make_user(fixed_time, role).role is role
 
 
-@pytest.mark.parametrize(_ROLE_PARAMETER, _UNASSIGNABLE_ROLES)
+# UNIT-51
+@pytest.mark.parametrize(
+    _ROLE_PARAMETER, _UNASSIGNABLE_ROLES, ids=("empty-role", "composite-role")
+)
 def test_an_account_cannot_hold_a_role_that_is_not_assignable(
     role: UserRole,
     fixed_time: datetime,
@@ -131,6 +159,7 @@ def test_an_account_cannot_hold_a_role_that_is_not_assignable(
         user.change_role(role)
 
 
+# UNIT-52
 def test_blocking_and_unblocking_an_account(user: User) -> None:
     user.block()
     assert user.status is UserStatus.BLOCKED
@@ -140,6 +169,7 @@ def test_blocking_and_unblocking_an_account(user: User) -> None:
     assert user.is_active
 
 
+# UNIT-53
 def test_a_status_cannot_change_into_itself(user: User) -> None:
     blocked: pytest.ExceptionInfo[UserStatusTransitionError]
     with pytest.raises(UserStatusTransitionError) as blocked:
@@ -148,10 +178,12 @@ def test_a_status_cannot_change_into_itself(user: User) -> None:
     assert blocked.value.context == _INVALID_TRANSITION_CONTEXT
 
     user.block()
+
     with pytest.raises(UserStatusTransitionError):
         user.block()
 
 
+# UNIT-54
 def test_the_password_hash_is_replaced_and_never_shown(user: User) -> None:
     user.change_password(_NEW_PASSWORD_HASH)
 

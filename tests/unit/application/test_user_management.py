@@ -1,3 +1,5 @@
+# --- UNIT: Staff management and password recovery ---------------------------
+
 from typing import TYPE_CHECKING, Final
 from unittest.mock import NonCallableMagicMock, call, create_autospec
 from uuid import UUID
@@ -43,6 +45,7 @@ _PASSWORD: Final[str] = "Test-password1"
 _USER_ID: Final[UserId] = UserId(UUID(int=21))
 
 
+# UNIT-88
 async def test_admin_creates_and_reads_a_staff_account(
     access: AccessService,
     identity: NonCallableMagicMock,
@@ -71,6 +74,7 @@ async def test_admin_creates_and_reads_a_staff_account(
     view: UserView = (await create.execute(request)).user
 
     assert (view.id, view.role, view.username) == (_USER_ID, "moderator", "editor")
+
     with pytest.raises(UsernameAlreadyExistsError):
         await create.execute(request)
     users.add.assert_awaited_once()
@@ -104,6 +108,7 @@ async def test_admin_creates_and_reads_a_staff_account(
     )
 
 
+# UNIT-89
 async def test_admin_updates_staff_and_revokes_sessions_only_for_changes(
     access: AccessService,
     identity: NonCallableMagicMock,
@@ -141,6 +146,7 @@ async def test_admin_updates_staff_and_revokes_sessions_only_for_changes(
         call(administrator.id, for_update=True),
         call(_USER_ID, for_update=True),
     ]
+
     await update.execute(request)
     users.update.assert_awaited_once_with(target)
     sessions.revoke_all.assert_awaited_once_with(_USER_ID)
@@ -152,6 +158,7 @@ async def test_admin_updates_staff_and_revokes_sessions_only_for_changes(
     sessions.revoke_all.assert_awaited_once_with(_USER_ID)
 
 
+# UNIT-90
 async def test_operator_bootstraps_and_recovers_an_account(
     access: AccessService,
     identity: NonCallableMagicMock,
@@ -177,6 +184,7 @@ async def test_operator_bootstraps_and_recovers_an_account(
     request: BootstrapAdminRequest = BootstrapAdminRequest(username="operator", password=_PASSWORD)
     result: BootstrapAdminResponse = await bootstrap.execute(request)
     target: User = users.add.await_args.args[0]
+
     assert result.user.role == "admin"
 
     target.block()
@@ -186,6 +194,7 @@ async def test_operator_bootstraps_and_recovers_an_account(
 
     assert target.is_active
     assert target.password_hash == new_hash
+
     users.find_by_username.assert_awaited_once_with(target.username, for_update=True)
     users.update.assert_awaited_once_with(target)
     sessions.revoke_all.assert_awaited_once_with(_USER_ID)
