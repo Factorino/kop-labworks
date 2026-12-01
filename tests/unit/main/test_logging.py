@@ -1,9 +1,11 @@
+# --- UNIT: Backend logging configuration ------------------------------------
+
 from __future__ import annotations
 
 import json
 import subprocess
 import sys
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Any, Final
 
 
 if TYPE_CHECKING:
@@ -44,15 +46,19 @@ if file_path is not None:
 """
 
 
+# UNIT-116
 def test_json_logging_combines_structured_and_standard_records() -> None:
-    result = subprocess.run(  # noqa: S603 — Run a fixed test program with the active Python.
+    result: subprocess.CompletedProcess[str] = subprocess.run(  # noqa: S603 — Run a fixed test program with the active Python.
         [sys.executable, "-c", _EMIT_LOGS, "json"],
         capture_output=True,
         check=True,
         text=True,
     )
 
+    structured: dict[str, Any]
+    standard: dict[str, Any]
     structured, standard = (json.loads(line) for line in result.stderr.splitlines())
+
     assert (structured["event"], structured["logger"], structured["level"]) == (
         "processed post",
         "kop",
@@ -67,18 +73,21 @@ def test_json_logging_combines_structured_and_standard_records() -> None:
     assert structured["trace_id"] == standard["trace_id"] == "request-id"
     assert structured["timestamp"]
     assert standard["timestamp"]
+
     for record in (structured, standard):
         assert record["service"] == "blog-preview"
         assert record["environment"] == "testing"
         assert record["version"] == "1.2.3"
+
     assert standard["exception"][0]["exc_type"] == "ValueError"
     assert "private-local-value" not in result.stderr
     assert result.stdout == ""
 
 
+# UNIT-117
 def test_console_logging_and_optional_file_with_sql_echo(tmp_path: Path) -> None:
     log_path: Path = tmp_path / "logs" / "backend.jsonl"
-    result = subprocess.run(  # noqa: S603 — Run a fixed test program with the active Python.
+    result: subprocess.CompletedProcess[str] = subprocess.run(  # noqa: S603 — Run a fixed test program with the active Python.
         [sys.executable, "-c", _EMIT_LOGS, "console", str(log_path)],
         capture_output=True,
         check=True,
@@ -91,9 +100,11 @@ def test_console_logging_and_optional_file_with_sql_echo(tmp_path: Path) -> None
     assert "suppressed HTTP request" not in result.stderr
     assert "private-local-value" not in result.stderr
     assert result.stdout == ""
+
     log_content: str = log_path.read_text(encoding="utf-8")
-    records = [json.loads(line) for line in log_content.splitlines()]
+    records: list[dict[str, Any]] = [json.loads(line) for line in log_content.splitlines()]
     assert [record["event"] for record in records[:2]] == ["processed post", "standard failure"]
+
     statements: list[str] = [
         record["event"] for record in records if record["logger"].startswith("sqlalchemy")
     ]

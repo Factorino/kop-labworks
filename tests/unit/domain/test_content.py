@@ -1,3 +1,5 @@
+# --- UNIT: Post content, media references, titles and slugs -----------------
+
 from collections.abc import Callable
 from datetime import datetime
 from typing import Final
@@ -103,6 +105,7 @@ _RAW_SLUG: Final[str] = "  ELKA-I-CAFE  "
 _NORMALIZED_SLUG: Final[str] = "elka-i-cafe"
 
 
+# UNIT-12
 def test_content_preserves_block_order_and_collects_unique_media() -> None:
     media: MediaId = MediaId(uuid4())
     span: TextSpan = TextSpan(text=_TEXT, bold=True)
@@ -127,6 +130,7 @@ def test_content_preserves_block_order_and_collects_unique_media() -> None:
     assert content.excerpt == _EXPECTED_EXCERPT
 
 
+# UNIT-13
 def test_image_blocks_reference_media_by_id(fixed_time: datetime) -> None:
     asset: MediaAsset = MediaAsset(
         id=MediaId(uuid4()),
@@ -147,7 +151,29 @@ def test_image_blocks_reference_media_by_id(fixed_time: datetime) -> None:
     assert _IMAGE_CHECKSUM.decode() not in repr(asset)
 
 
-@pytest.mark.parametrize(_INVALID_CONTENT_PARAMETERS, _INVALID_CONTENT_CASES)
+# UNIT-14
+@pytest.mark.parametrize(
+    _INVALID_CONTENT_PARAMETERS,
+    _INVALID_CONTENT_CASES,
+    ids=(
+        "empty-span",
+        "empty-paragraph",
+        "blank-heading",
+        "invalid-heading-level",
+        "empty-quote",
+        "empty-list",
+        "empty-list-item",
+        "blank-code",
+        "unsupported-url-scheme",
+        "missing-url-host",
+        "url-too-long",
+        "blank-title",
+        "title-too-long",
+        "slug-too-long",
+        "doubled-hyphen",
+        "non-ascii-slug",
+    ),
+)
 def test_invalid_content_reports_its_type(
     make_value: Callable[[], ValueObject],
     expected_type: type[ValueObject],
@@ -159,6 +185,7 @@ def test_invalid_content_reports_its_type(
     assert exc.value.subject == expected_type.__name__
 
 
+# UNIT-15
 def test_content_limits_are_inclusive() -> None:
     image: ImageBlock = ImageBlock(media_id=MediaId(uuid4()))
     assert len(PostContent(blocks=(image,) * _MAX_BLOCKS).blocks) == _MAX_BLOCKS
@@ -171,13 +198,17 @@ def test_content_limits_are_inclusive() -> None:
         PostContent(blocks=(CodeBlock(code=_FILLER * _EXCESS_TEXT_LENGTH),))
 
 
-@pytest.mark.parametrize(_EXCERPT_PARAMETERS, _EXCERPT_CASES)
+# UNIT-16
+@pytest.mark.parametrize(
+    _EXCERPT_PARAMETERS, _EXCERPT_CASES, ids=("word-boundary", "unbroken-text")
+)
 def test_excerpt_is_truncated_at_a_word_boundary_when_available(text: str, expected: str) -> None:
     content: PostContent = PostContent(blocks=(ParagraphBlock(spans=(TextSpan(text=text),)),))
 
     assert content.excerpt == expected
 
 
+# UNIT-17
 def test_title_and_slug_are_normalized() -> None:
     title: PostTitle = PostTitle(value=_RAW_TITLE)
     slug: Slug = Slug(value=_RAW_SLUG)

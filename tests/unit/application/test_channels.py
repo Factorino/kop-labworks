@@ -1,3 +1,5 @@
+# --- UNIT: Channel configuration, assignments, and delivery recovery --------
+
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Final
 from unittest.mock import NonCallableMagicMock, create_autospec
@@ -26,7 +28,11 @@ from kop.application.commands.delivery.set_post_channels import (
     SetPostChannelsRequest,
     SetPostChannelsResponse,
 )
-from kop.application.errors.channel import ChannelAlreadyExistsError, ChannelInactiveError
+from kop.application.errors.channel import (
+    ChannelAlreadyExistsError,
+    ChannelInactiveError,
+    PostTargetNotFoundError,
+)
 from kop.application.interfaces.channels.credentials import IChannelCredentialsStore
 from kop.application.interfaces.channels.publisher import (
     ChannelContext,
@@ -57,6 +63,7 @@ from kop.domain.entities.post_target import PostTarget
 from kop.domain.entities.user import User
 from kop.domain.enums.delivery import DesiredPresence, SyncState
 from kop.domain.enums.post_status import PostStatus
+from kop.domain.errors.delivery import DeliveryStateError
 from kop.domain.identifiers import ChannelId, PostId, PostTargetId
 from kop.domain.value_objects.channel_type import ChannelType
 from kop.domain.value_objects.content import PostContent
@@ -73,6 +80,7 @@ _POST_ID: Final[PostId] = PostId(UUID(int=41))
 _TARGET_ID: Final[PostTargetId] = PostTargetId(UUID(int=42))
 
 
+# UNIT-68
 async def test_channel_creation_and_update_verify_credentials_for_the_same_channel(
     access: AccessService,
     identity: NonCallableMagicMock,
@@ -107,6 +115,7 @@ async def test_channel_creation_and_update_verify_credentials_for_the_same_chann
     result: CreateChannelResponse = await create.execute(request)
 
     assert (result.channel.title, result.channel.id) == ("Remote channel", _CHANNEL_ID)
+
     publisher.verify.assert_awaited_once_with(
         ChannelContext(
             channel_id=_CHANNEL_ID,
@@ -115,6 +124,7 @@ async def test_channel_creation_and_update_verify_credentials_for_the_same_chann
         ),
     )
     credentials.save.assert_awaited_once_with(_CHANNEL_ID, request.credentials)
+
     with pytest.raises(ChannelAlreadyExistsError):
         await create.execute(request)
     channels.add.assert_awaited_once()
@@ -148,6 +158,7 @@ async def test_channel_creation_and_update_verify_credentials_for_the_same_chann
     assert listing.channels == (view,)
 
 
+# UNIT-69
 async def test_selecting_a_channel_creates_a_target_and_schedules_delivery(
     *,
     access: AccessService,
@@ -212,9 +223,11 @@ async def test_selecting_a_channel_creates_a_target_and_schedules_delivery(
     result: SetPostChannelsResponse = await select.execute(request)
 
     assert result.channel_ids == request.channel_ids
+
     target: PostTarget = active_targets[0]
     assert (target.sync_state, target.desired) == (SyncState.PENDING, DesiredPresence.PRESENT)
     assert target.desired_revision == post.revision
+
     outbox.add.assert_awaited_once_with(
         OutboxMessage(
             routing_key=RoutingKey("telegram"),
@@ -232,16 +245,19 @@ async def test_selecting_a_channel_creates_a_target_and_schedules_delivery(
     await select.execute(SetPostChannelsRequest(post_id=_POST_ID, channel_ids=frozenset()))
     assert not target.selected
     assert target.desired is DesiredPresence.ABSENT
+
     targets.add.assert_awaited_once()
 
     reader: NonCallableMagicMock = create_autospec(IDeliveryReader, instance=True)
     reader.list_for_post.return_value = ()
     await AuthorizeEventStream(access, identity).execute()
     get: GetPostDelivery = GetPostDelivery(access, identity, reader)
+
     assert (await get.execute(GetPostDeliveryRequest(post_id=_POST_ID))).deliveries == ()
     reader.list_for_post.assert_awaited_once_with(_POST_ID)
 
 
+# UNIT-05
 async def test_reaper_marks_uncertain_delivery_for_review_before_manual_retry(
     *,
     access: AccessService,
@@ -272,6 +288,7 @@ async def test_reaper_marks_uncertain_delivery_for_review_before_manual_retry(
 
     assert result.abandoned == 1
     assert (target.sync_state, bool(target.last_error)) == (SyncState.NEEDS_REVIEW, True)
+
     targets.find_stuck.assert_awaited_once_with(now - lease, 100)
     scheduler.announce.assert_awaited_once_with(target)
     scheduler.enqueue.assert_not_awaited()
@@ -297,3 +314,51 @@ async def test_reaper_marks_uncertain_delivery_for_review_before_manual_retry(
         channels.find_by_id.return_value,
         at=now,
     )
+
+
+# UNIT-05
+@pytest.mark.parametrize(
+    ("state", "error"),
+    [
+        pytest.param(SyncState.SYNCED, DeliveryStateError, id="already-synced"),
+        pytest.param(None, PostTargetNotFoundError, id="missing-target"),
+    ],
+)
+async def test_manual_retry_rejects_an_ineligible_target_without_enqueuing(
+    *,
+    access: AccessService,
+    identity: NonCallableMagicMock,
+    clock: NonCallableMagicMock,
+    now: datetime,
+    transaction_manager: AbstractTransactionManager,
+    state: SyncState | None,
+    error: type[Exception],
+) -> None:
+    targets: NonCallableMagicMock = create_autospec(IPostTargetRepository, instance=True)
+    targets.find_by_id.return_value = (
+        None
+        if state is None
+        else PostTarget(
+            id=_TARGET_ID,
+            post_id=_POST_ID,
+            channel_id=_CHANNEL_ID,
+            updated_at=now,
+            sync_state=state,
+            external_meta={},
+        )
+    )
+    scheduler: NonCallableMagicMock = create_autospec(DeliveryScheduler, instance=True)
+    retry: RetryDelivery = RetryDelivery(
+        access=access,
+        identity_provider=identity,
+        target_repository=targets,
+        channel_repository=create_autospec(IChannelRepository, instance=True),
+        scheduler=scheduler,
+        clock=clock,
+        transaction_manager=transaction_manager,
+    )
+
+    with pytest.raises(error):
+        await retry.execute(RetryDeliveryRequest(target_id=_TARGET_ID))
+    targets.update.assert_not_awaited()
+    scheduler.enqueue.assert_not_awaited()

@@ -1,3 +1,5 @@
+# --- UNIT: Conflict and error details ---------------------------------------
+
 from typing import Any
 
 import pytest
@@ -9,6 +11,7 @@ from kop.application.errors.status_code import StatusCode
 from kop.application.errors.user import UsernameAlreadyExistsError
 
 
+# UNIT-79
 def test_already_exists_error_keeps_named_criteria_and_formats_custom_message() -> None:
     criteria: dict[str, Any] = {"type": "telegram", "destination": 42}
     error: AlreadyExistsError = AlreadyExistsError(
@@ -24,12 +27,14 @@ def test_already_exists_error_keeps_named_criteria_and_formats_custom_message() 
     assert str(AlreadyExistsError(entity="Channel")) == "Channel already exists"
 
 
+# UNIT-80
 @pytest.mark.parametrize("key", ["fmt", "code"])
 def test_already_exists_error_rejects_reserved_criteria(key: str) -> None:
     with pytest.raises(TypeError, match=r"reserved attributes"):
         AlreadyExistsError(entity="Channel", **{key: "criterion"})
 
 
+# UNIT-81
 @pytest.mark.parametrize(
     ("error", "expected_context", "message"),
     [
@@ -49,6 +54,11 @@ def test_already_exists_error_rejects_reserved_criteria(key: str) -> None:
             "Channel of type telegram for 42 already exists",
         ),
     ],
+    ids=(
+        "username",
+        "slug",
+        "channel-destination",
+    ),
 )
 def test_specialized_conflicts_keep_their_typed_fields_and_templates(
     error: AlreadyExistsError,

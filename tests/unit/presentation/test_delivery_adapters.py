@@ -1,3 +1,5 @@
+# --- UNIT: Worker and relay adapters ----------------------------------------
+
 from __future__ import annotations
 
 import asyncio
@@ -30,6 +32,7 @@ from kop.presentation.relay.loop import OutboxRelay
 from kop.presentation.worker.sync_handler import SyncTaskHandler
 
 
+# UNIT-11
 async def test_worker_ignores_bad_ids_and_scopes_valid_tasks() -> None:
     sync: NonCallableMagicMock = create_autospec(SyncPostTarget, instance=True)
     closed: list[None] = []
@@ -44,12 +47,14 @@ async def test_worker_ignores_bad_ids_and_scopes_valid_tasks() -> None:
 
     container: AsyncContainer = make_async_container(WorkerProvider())
     try:
-        handler = SyncTaskHandler(container)
-        task = IncomingTask(message_id="broken", routing_key=RoutingKey("telegram"), payload={})
+        handler: SyncTaskHandler = SyncTaskHandler(container)
+        task: IncomingTask = IncomingTask(
+            message_id="broken", routing_key=RoutingKey("telegram"), payload={}
+        )
         await handler(task)
         sync.execute.assert_not_awaited()
         target_id: PostTargetId = PostTargetId(UUID(int=1))
-        valid = IncomingTask(
+        valid: IncomingTask = IncomingTask(
             message_id="valid",
             routing_key=RoutingKey("telegram"),
             payload={"target_id": str(target_id)},
@@ -65,9 +70,12 @@ async def test_worker_ignores_bad_ids_and_scopes_valid_tasks() -> None:
     assert len(closed) == 2
 
 
+# UNIT-11
 async def test_relay_keeps_polling_after_transient_failure() -> None:
+    stop: asyncio.Event
+    wake: asyncio.Event
     stop, wake = asyncio.Event(), asyncio.Event()
-    missed = RuntimeError("database unavailable")
+    missed: RuntimeError = RuntimeError("database unavailable")
 
     async def recovered(_request: DispatchOutboxRequest) -> DispatchOutboxResponse:
         if dispatch.execute.await_count == 1:
@@ -79,7 +87,7 @@ async def test_relay_keeps_polling_after_transient_failure() -> None:
     dispatch.execute = AsyncMock(side_effect=recovered)
     reaper: NonCallableMagicMock = create_autospec(ReapStuckDeliveries, instance=True)
     reaper.execute.return_value = ReapStuckDeliveriesResponse(abandoned=1)
-    heartbeat = Mock(spec=Heartbeat)
+    heartbeat: Mock = Mock(spec=Heartbeat)
 
     class RelayProvider(Provider):
         @provide(scope=Scope.REQUEST)
@@ -91,9 +99,9 @@ async def test_relay_keeps_polling_after_transient_failure() -> None:
             return reaper
 
     container: AsyncContainer = make_async_container(RelayProvider())
-    lease = timedelta(minutes=5)
+    lease: timedelta = timedelta(minutes=5)
     try:
-        relay = OutboxRelay(
+        relay: OutboxRelay = OutboxRelay(
             container,
             heartbeat,
             batch_size=5,

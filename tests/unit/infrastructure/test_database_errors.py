@@ -1,3 +1,5 @@
+# --- UNIT: Database diagnostics and rollback --------------------------------
+
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, NonCallableMagicMock, create_autospec
@@ -44,6 +46,7 @@ class _PostgresError(Exception):
         self.diag: SimpleNamespace = SimpleNamespace(**(fields | diagnostic))
 
 
+# UNIT-91
 @pytest.mark.parametrize(
     ("sqlstate", "diagnostic", "expected"),
     [
@@ -102,6 +105,17 @@ class _PostgresError(Exception):
         ("40001", {}, DatabaseUnavailableError()),
         ("42601", {}, None),
     ],
+    ids=(
+        "duplicate-username",
+        "duplicate-slug",
+        "duplicate-channel",
+        "duplicate-primary-key",
+        "missing-parent",
+        "referenced-parent",
+        "not-null",
+        "serialization-failure",
+        "unmapped-error",
+    ),
 )
 def test_postgresql_diagnostics_map_to_project_errors(
     sqlstate: str,
@@ -118,11 +132,13 @@ def test_postgresql_diagnostics_map_to_project_errors(
     if expected is None:
         assert translated is None
         return
+
     assert type(translated) is type(expected)
     assert isinstance(translated, AppError)
     assert translated.context == expected.context
 
 
+# UNIT-92
 def test_sqlalchemy_engine_installs_policy() -> None:
     engine: Engine = create_engine("sqlite://")
     install(engine, POLICY)
@@ -138,12 +154,14 @@ def test_sqlalchemy_engine_installs_policy() -> None:
                 created_at=datetime(2026, 11, 30, tzinfo=UTC),
             )
             connection.execute(add_user.values(id=uuid4()))
+
             with pytest.raises(UsernameAlreadyExistsError):
                 connection.execute(add_user.values(id=uuid4()))
     finally:
         engine.dispose()
 
 
+# UNIT-93
 def test_postgresql_delete_identifies_reference_conflict_without_message_hint() -> None:
     driver_error: _PostgresError = _PostgresError(
         "23503", {"constraint_name": "fk_posts_author_id_users_id"}
@@ -161,6 +179,7 @@ def test_postgresql_delete_identifies_reference_conflict_without_message_hint() 
     assert translated.reason == "is still referenced by other records"
 
 
+# UNIT-94
 def test_unmapped_sqlalchemy_error_preserves_cause() -> None:
     error: ProgrammingError = ProgrammingError(
         "select broken", None, RuntimeError("raw database error")
@@ -172,6 +191,7 @@ def test_unmapped_sqlalchemy_error_preserves_cause() -> None:
     assert raised.value.context == {}
 
 
+# UNIT-95
 @pytest.mark.parametrize("operation", ["commit", "flush"])
 async def test_transaction_rolls_back_on_mapped_error(operation: str) -> None:
     session: NonCallableMagicMock = create_autospec(AsyncSession, instance=True)
@@ -188,6 +208,7 @@ async def test_transaction_rolls_back_on_mapped_error(operation: str) -> None:
     session.rollback.assert_awaited_once()
 
 
+# UNIT-96
 async def test_transaction_preserves_original_error_when_rollback_fails() -> None:
     session: NonCallableMagicMock = create_autospec(AsyncSession, instance=True)
     session.in_transaction.return_value = True

@@ -1,3 +1,5 @@
+# --- UNIT: Account deletion and session revocation --------------------------
+
 from dataclasses import replace
 from typing import Final
 from unittest.mock import Mock, NonCallableMagicMock, call, create_autospec
@@ -68,11 +70,16 @@ def deletion(
     )
 
 
+# UNIT-70
 async def test_delete_user_revokes_sessions_only_after_removal_can_be_flushed(
     deletion: _DeleteUserFixture,
     administrator: User,
     target_user: User,
 ) -> None:
+    delete: DeleteUser
+    users: NonCallableMagicMock
+    sessions: NonCallableMagicMock
+    tx: NonCallableMagicMock
     delete, users, sessions, tx = deletion
     operations: Mock = Mock()
     operations.attach_mock(users.delete, "delete")
@@ -96,11 +103,16 @@ async def test_delete_user_revokes_sessions_only_after_removal_can_be_flushed(
     tx.rollback.assert_not_awaited()
 
 
+# UNIT-71
 async def test_delete_user_rejects_deletion_of_another_account_without_permission(
     deletion: _DeleteUserFixture,
     identity: NonCallableMagicMock,
     administrator: User,
 ) -> None:
+    delete: DeleteUser
+    users: NonCallableMagicMock
+    sessions: NonCallableMagicMock
+    tx: NonCallableMagicMock
     delete, users, sessions, tx = deletion
 
     identity.get_current_user.return_value = replace(administrator, role=UserRole.MODERATOR)
@@ -112,13 +124,18 @@ async def test_delete_user_rejects_deletion_of_another_account_without_permissio
     sessions.revoke_all.assert_not_awaited()
 
 
-@pytest.mark.parametrize("role", [UserRole.MODERATOR, UserRole.ADMIN])
+# UNIT-72
+@pytest.mark.parametrize("role", [UserRole.MODERATOR, UserRole.ADMIN], ids=("moderator", "admin"))
 async def test_staff_can_delete_their_own_account_and_revoke_every_session(
     deletion: _DeleteUserFixture,
     identity: NonCallableMagicMock,
     target_user: User,
     role: UserRole,
 ) -> None:
+    delete: DeleteUser
+    users: NonCallableMagicMock
+    sessions: NonCallableMagicMock
+    tx: NonCallableMagicMock
     delete, users, sessions, tx = deletion
     actor: User = replace(target_user, role=role)
     identity.get_current_user.return_value = actor
@@ -132,13 +149,20 @@ async def test_staff_can_delete_their_own_account_and_revoke_every_session(
     tx.commit.assert_awaited_once()
 
 
-@pytest.mark.parametrize("status", [None, UserStatus.BLOCKED])
+# UNIT-73
+@pytest.mark.parametrize(
+    "status", [None, UserStatus.BLOCKED], ids=("deleted-account", "blocked-account")
+)
 async def test_self_deletion_checks_the_account_under_lock(
     deletion: _DeleteUserFixture,
     identity: NonCallableMagicMock,
     target_user: User,
     status: UserStatus | None,
 ) -> None:
+    delete: DeleteUser
+    users: NonCallableMagicMock
+    sessions: NonCallableMagicMock
+    tx: NonCallableMagicMock
     delete, users, sessions, tx = deletion
     identity.get_current_user.return_value = target_user
     if status is None:
@@ -156,10 +180,15 @@ async def test_self_deletion_checks_the_account_under_lock(
     tx.rollback.assert_awaited_once()
 
 
+# UNIT-74
 async def test_delete_user_reports_absent_account_without_revoking_sessions(
     deletion: _DeleteUserFixture,
     administrator: User,
 ) -> None:
+    delete: DeleteUser
+    users: NonCallableMagicMock
+    sessions: NonCallableMagicMock
+    tx: NonCallableMagicMock
     delete, users, sessions, tx = deletion
     users.find_by_id.side_effect = [None, administrator]
 
@@ -171,10 +200,15 @@ async def test_delete_user_reports_absent_account_without_revoking_sessions(
     tx.rollback.assert_awaited_once()
 
 
+# UNIT-75
 async def test_delete_user_checks_actor_against_locked_account(
     deletion: _DeleteUserFixture,
     administrator: User,
 ) -> None:
+    delete: DeleteUser
+    users: NonCallableMagicMock
+    sessions: NonCallableMagicMock
+    tx: NonCallableMagicMock
     delete, users, sessions, tx = deletion
     users.find_by_id.side_effect = [None, replace(administrator, role=UserRole.MODERATOR)]
 
@@ -186,10 +220,15 @@ async def test_delete_user_checks_actor_against_locked_account(
     tx.rollback.assert_awaited_once()
 
 
+# UNIT-76
 async def test_delete_user_keeps_sessions_when_account_is_referenced(
     deletion: _DeleteUserFixture,
     target_user: User,
 ) -> None:
+    delete: DeleteUser
+    users: NonCallableMagicMock
+    sessions: NonCallableMagicMock
+    tx: NonCallableMagicMock
     delete, users, sessions, tx = deletion
     tx.flush.side_effect = ConflictError(entity="User", reason="is referenced by posts")
 
@@ -202,10 +241,15 @@ async def test_delete_user_keeps_sessions_when_account_is_referenced(
     tx.rollback.assert_awaited_once()
 
 
+# UNIT-77
 async def test_delete_user_rolls_back_if_session_revocation_fails(
     deletion: _DeleteUserFixture,
     target_user: User,
 ) -> None:
+    delete: DeleteUser
+    users: NonCallableMagicMock
+    sessions: NonCallableMagicMock
+    tx: NonCallableMagicMock
     delete, users, sessions, tx = deletion
     sessions.revoke_all.side_effect = RuntimeError("session store unavailable")
 
@@ -217,10 +261,15 @@ async def test_delete_user_rolls_back_if_session_revocation_fails(
     tx.rollback.assert_awaited_once()
 
 
+# UNIT-78
 async def test_delete_user_rolls_back_if_commit_fails_after_session_revocation(
     deletion: _DeleteUserFixture,
     target_user: User,
 ) -> None:
+    delete: DeleteUser
+    users: NonCallableMagicMock
+    sessions: NonCallableMagicMock
+    tx: NonCallableMagicMock
     delete, users, sessions, tx = deletion
     tx.commit.side_effect = RuntimeError("account commit failed")
 

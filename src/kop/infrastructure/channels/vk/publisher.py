@@ -115,8 +115,8 @@ class VkPublisher(IChannelPublisher):
 
     @override
     async def publish(self, context: ChannelContext, post: PostSnapshot) -> PublishResult:
-        session: _Session = await self._open(context)
         rendered: VkPost = _rendered(post)
+        session: _Session = await self._open(context)
         if session.kind is TokenKind.COMMUNITY and rendered.images:
             raise ChannelPermanentError(
                 detail=(
@@ -150,6 +150,7 @@ class VkPublisher(IChannelPublisher):
         post: PostSnapshot,
         ref: ExternalRef,
     ) -> EditResult:
+        rendered: VkPost = _rendered(post)
         session: _Session = await self._open(context)
         if session.kind is TokenKind.COMMUNITY:
             raise ChannelPermanentError(
@@ -158,8 +159,6 @@ class VkPublisher(IChannelPublisher):
                     "or give the channel a user token of a community editor"
                 ),
             )
-        rendered: VkPost = _rendered(post)
-
         uploaded: dict[str, str] = {
             entry["media_id"]: entry["attachment"] for entry in _attachments(ref.meta)
         }

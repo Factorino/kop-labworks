@@ -1,3 +1,5 @@
+# --- UNIT: Public feed pagination and cursor validation ---------------------
+
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 from unittest.mock import Mock, NonCallableMagicMock, create_autospec
@@ -21,6 +23,7 @@ if TYPE_CHECKING:
     from kop.application.dto.views.post import PublicPostSummaryView
 
 
+# UNIT-97
 async def test_public_feed_cursor_preserves_order_and_has_an_explicit_end() -> None:
     published_at: datetime = datetime(2026, 11, 30, tzinfo=UTC)
     first: PostORM = PostORM(
@@ -52,6 +55,7 @@ async def test_public_feed_cursor_preserves_order_and_has_an_explicit_end() -> N
     )
     assert [post.slug for post in continuation.data] == ["old"]
     assert continuation.next_cursor is None
+
     query: Select[tuple[PostORM]] = session.execute.await_args.args[0]
     bindings: dict[str, object] | None = query.compile().params
     assert bindings is not None
@@ -60,6 +64,7 @@ async def test_public_feed_cursor_preserves_order_and_has_an_explicit_end() -> N
     assert published_at in params
 
 
+# UNIT-98
 async def test_public_feed_rejects_malformed_cursor_before_querying_postgres() -> None:
     session: NonCallableMagicMock = create_autospec(AsyncSession, instance=True)
     reader: SAPublicPostReader = SAPublicPostReader(session)
