@@ -9,6 +9,11 @@ from uuid import UUID
 import pytest
 
 from kop.application.commands.auth.change_password import ChangePassword, ChangePasswordRequest
+from kop.application.commands.auth.change_username import (
+    ChangeUsername,
+    ChangeUsernameRequest,
+    ChangeUsernameResponse,
+)
 from kop.application.commands.auth.login import Login, LoginRequest, LoginResponse
 from kop.application.commands.auth.logout import Logout
 from kop.application.commands.auth.logout_everywhere import LogoutEverywhere
@@ -16,7 +21,12 @@ from kop.application.commands.auth.revoke_own_session import (
     RevokeOwnSession,
     RevokeOwnSessionRequest,
 )
-from kop.application.errors.auth import AccountDisabledError, InvalidCredentialsError
+from kop.application.errors.auth import (
+    AccountDisabledError,
+    InvalidCredentialsError,
+    InvalidSessionError,
+    WrongCurrentPasswordError,
+)
 from kop.application.errors.common import NotFoundError
 from kop.application.interfaces.auth.password_hasher import IPasswordHasher
 from kop.application.interfaces.auth.session_provider import (
@@ -32,6 +42,7 @@ from kop.application.queries.auth.get_current_user import GetCurrentUser
 from kop.application.queries.auth.list_own_sessions import ListOwnSessions, ListOwnSessionsResponse
 from kop.application.services.access import AccessService
 from kop.domain.entities.user import User
+from kop.domain.enums.user_status import UserStatus
 from kop.domain.value_objects.password import PasswordHash, PlainPassword
 from kop.domain.value_objects.username import Username
 
@@ -39,6 +50,7 @@ from kop.domain.value_objects.username import Username
 _PASSWORD: Final[str] = "Test-password1"
 _NEW_PASSWORD: Final[str] = "New-password2"
 _NEW_HASH: Final[PasswordHash] = PasswordHash(b"changed")
+_NEW_USERNAME: Final[Username] = Username(value="renamed")
 
 
 @pytest.fixture
@@ -141,18 +153,21 @@ async def test_login_checks_password_before_revealing_that_an_account_is_blocked
 
 
 # UNIT-66
-@pytest.mark.parametrize("removed", [True, False], ids=("deleted-account", "changed-password"))
+@pytest.mark.parametrize("change", ["deleted-account", "changed-password", "renamed-account"])
 async def test_login_checks_the_account_again_before_issuing_a_session(
     access: AccessService,
     administrator: User,
     transaction_manager: AbstractTransactionManager,
-    removed: bool,
+    change: str,
 ) -> None:
+    current: dict[str, User | None] = {
+        "deleted-account": None,
+        "changed-password": replace(administrator, password_hash=_NEW_HASH),
+        "renamed-account": replace(administrator, username=_NEW_USERNAME),
+    }
     users: NonCallableMagicMock = create_autospec(IUserRepository, instance=True)
     users.find_by_username.return_value = administrator
-    users.find_by_id.return_value = (
-        None if removed else replace(administrator, password_hash=_NEW_HASH)
-    )
+    users.find_by_id.return_value = current[change]
     hasher: NonCallableMagicMock = create_autospec(IPasswordHasher, instance=True)
     hasher.verify.return_value = True
     sessions: NonCallableMagicMock = create_autospec(ISessionProvider, instance=True)
@@ -163,6 +178,87 @@ async def test_login_checks_the_account_again_before_issuing_a_session(
 
     users.find_by_id.assert_awaited_once_with(administrator.id, for_update=True)
     sessions.issue.assert_not_awaited()
+
+
+# UNIT-118
+@pytest.mark.parametrize(
+    ("change", "error"),
+    [
+        pytest.param("deleted-account", InvalidSessionError, id="deleted-account"),
+        pytest.param("blocked-account", InvalidSessionError, id="blocked-account"),
+        pytest.param("changed-password", WrongCurrentPasswordError, id="changed-password"),
+    ],
+)
+async def test_password_change_checks_the_locked_account_before_revoking_sessions(
+    *,
+    identity: NonCallableMagicMock,
+    administrator: User,
+    session: Session,
+    transaction_manager: AbstractTransactionManager,
+    change: str,
+    error: type[InvalidSessionError] | type[WrongCurrentPasswordError],
+) -> None:
+    current: dict[str, User | None] = {
+        "deleted-account": None,
+        "blocked-account": replace(administrator, status=UserStatus.BLOCKED),
+        "changed-password": replace(administrator, password_hash=_NEW_HASH),
+    }
+    identity.get_current_session.return_value = session
+    users: NonCallableMagicMock = create_autospec(IUserRepository, instance=True)
+    users.find_by_id.return_value = current[change]
+    hasher: NonCallableMagicMock = create_autospec(IPasswordHasher, instance=True)
+    hasher.verify.return_value = False
+    sessions: NonCallableMagicMock = create_autospec(ISessionProvider, instance=True)
+    command: ChangePassword = ChangePassword(
+        identity, users, hasher, sessions, transaction_manager
+    )
+    request: ChangePasswordRequest = ChangePasswordRequest(
+        current_password=_PASSWORD, new_password=_NEW_PASSWORD
+    )
+
+    with pytest.raises(error):
+        await command.execute(request)
+
+    users.find_by_id.assert_awaited_once_with(administrator.id, for_update=True)
+    if change == "changed-password":
+        hasher.verify.assert_awaited_once_with(PlainPassword(value=_PASSWORD), _NEW_HASH)
+    else:
+        hasher.verify.assert_not_awaited()
+    hasher.hash.assert_not_awaited()
+    sessions.revoke_all.assert_not_awaited()
+    users.update.assert_not_awaited()
+
+
+# UNIT-119
+@pytest.mark.parametrize("state", ["deleted-account", "blocked-account", "same-name"])
+async def test_username_change_uses_locked_account_and_skips_writes_when_unneeded(
+    identity: NonCallableMagicMock,
+    administrator: User,
+    access: AccessService,
+    transaction_manager: AbstractTransactionManager,
+    state: str,
+) -> None:
+    current: dict[str, User | None] = {
+        "deleted-account": None,
+        "blocked-account": replace(administrator, status=UserStatus.BLOCKED),
+        "same-name": replace(administrator, username=_NEW_USERNAME),
+    }
+    users: NonCallableMagicMock = create_autospec(IUserRepository, instance=True)
+    users.find_by_id.return_value = current[state]
+    command: ChangeUsername = ChangeUsername(identity, users, access, transaction_manager)
+    request: ChangeUsernameRequest = ChangeUsernameRequest(username="  RENAMED  ")
+
+    if state == "same-name":
+        result: ChangeUsernameResponse = await command.execute(request)
+        assert result.user.id == administrator.id
+        assert result.user.username == str(_NEW_USERNAME)
+    else:
+        with pytest.raises(InvalidSessionError):
+            await command.execute(request)
+
+    users.find_by_id.assert_awaited_once_with(administrator.id, for_update=True)
+    users.exists_by_username.assert_not_awaited()
+    users.update.assert_not_awaited()
 
 
 # UNIT-67

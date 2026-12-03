@@ -50,8 +50,9 @@ class PostTargetORM(BaseORM):
     )
     channel_id: Mapped[ChannelId] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey(ChannelORM.id, ondelete="RESTRICT"),
+        ForeignKey(ChannelORM.id, ondelete="CASCADE"),
         nullable=False,
+        index=True,
     )
 
     selected: Mapped[bool] = mapped_column(Boolean, nullable=False)

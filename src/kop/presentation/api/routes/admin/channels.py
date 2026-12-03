@@ -6,6 +6,7 @@ from kop.application.commands.channels.create_channel import (
     CreateChannelRequest,
     CreateChannelResponse,
 )
+from kop.application.commands.channels.delete_channel import DeleteChannel, DeleteChannelRequest
 from kop.application.commands.channels.update_channel import (
     UpdateChannel,
     UpdateChannelBody,
@@ -50,3 +51,12 @@ async def update_channel(
     _session: SessionAuth,
 ) -> UpdateChannelResponse:
     return await interactor.execute(UpdateChannelRequest(channel_id=channel_id, **dict(body)))
+
+
+@router.delete("/{channel_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_channel(
+    channel_id: ChannelId,
+    interactor: FromDishka[DeleteChannel],
+    _session: SessionAuth,
+) -> None:
+    await interactor.execute(DeleteChannelRequest(channel_id=channel_id))

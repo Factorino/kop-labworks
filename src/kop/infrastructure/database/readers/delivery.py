@@ -1,17 +1,18 @@
-from collections.abc import Callable
+from collections import defaultdict
+from collections.abc import Callable, Sequence
 from typing import Final, override
 
 from adaptix import P
 from adaptix.conversion import get_converter, link
 from sqlalchemy import Result, Select, select
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from kop.application.dto.views.delivery import DeliveryView
 from kop.application.interfaces.readers.delivery import IDeliveryReader
 from kop.domain.identifiers import PostId
-from kop.infrastructure.database.common.errors.handler import handle_sqlalchemy_errors
+from kop.infrastructure.database.models.channel import ChannelORM
 from kop.infrastructure.database.models.post_target import PostTargetORM
+from kop.infrastructure.database.readers.base import SAReader, SelectExecutor
 
 
 _to_view: Final[Callable[[PostTargetORM], DeliveryView]] = get_converter(
@@ -28,18 +29,36 @@ _to_view: Final[Callable[[PostTargetORM], DeliveryView]] = get_converter(
 )
 
 
-class SADeliveryReader(IDeliveryReader):
-    def __init__(self, session: AsyncSession) -> None:
-        self._session: AsyncSession = session
+class SADeliveryReader(SAReader[PostTargetORM], IDeliveryReader):
+    _model: type[PostTargetORM] = PostTargetORM
 
     @override
-    @handle_sqlalchemy_errors
     async def list_for_post(self, post_id: PostId) -> tuple[DeliveryView, ...]:
-        query: Select[tuple[PostTargetORM]] = (
-            select(PostTargetORM)
-            .where(PostTargetORM.post_id == post_id)
-            .options(joinedload(PostTargetORM.channel))
-            .order_by(PostTargetORM.id)
+        grouped: dict[PostId, tuple[DeliveryView, ...]] = await read_post_deliveries(
+            self._execute, (post_id,)
         )
-        result: Result[tuple[PostTargetORM]] = await self._session.execute(query)
-        return tuple(_to_view(row) for row in result.scalars())
+        return grouped.get(post_id, ())
+
+
+async def read_post_deliveries(
+    execute: SelectExecutor, post_ids: Sequence[PostId]
+) -> dict[PostId, tuple[DeliveryView, ...]]:
+    if not post_ids:
+        return {}
+
+    query: Select[tuple[PostTargetORM]] = (
+        select(PostTargetORM)
+        .where(PostTargetORM.post_id.in_(post_ids))
+        .options(
+            joinedload(PostTargetORM.channel).load_only(
+                ChannelORM.type, ChannelORM.title, ChannelORM.is_active
+            )
+        )
+        .order_by(PostTargetORM.id)
+    )
+    result: Result[tuple[PostTargetORM]] = await execute(query)
+    grouped: defaultdict[PostId, list[DeliveryView]] = defaultdict(list)
+    for row in result.scalars():
+        grouped[row.post_id].append(_to_view(row))
+
+    return {post_id: tuple(deliveries) for post_id, deliveries in grouped.items()}

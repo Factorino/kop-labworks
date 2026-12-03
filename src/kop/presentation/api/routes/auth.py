@@ -4,6 +4,11 @@ from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter, Depends, Request, Response, status
 
 from kop.application.commands.auth.change_password import ChangePassword, ChangePasswordRequest
+from kop.application.commands.auth.change_username import (
+    ChangeUsername,
+    ChangeUsernameRequest,
+    ChangeUsernameResponse,
+)
 from kop.application.commands.auth.login import Login, LoginRequest, LoginResponse
 from kop.application.commands.auth.logout import Logout
 from kop.application.commands.auth.logout_everywhere import LogoutEverywhere
@@ -103,26 +108,13 @@ async def me(
     return AuthenticatedResponse(user=result.user, csrf_token=csrf.token_for(token))
 
 
-@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-async def logout(
-    response: Response,
-    interactor: FromDishka[Logout],
-    cookie: FromDishka[SessionCookie],
+@router.patch("/me")
+async def change_username(
+    body: ChangeUsernameRequest,
+    interactor: FromDishka[ChangeUsername],
     _session: SessionAuth,
-) -> None:
-    await interactor.execute()
-    cookie.clear(response)
-
-
-@router.post("/logout-everywhere", status_code=status.HTTP_204_NO_CONTENT)
-async def logout_everywhere(
-    response: Response,
-    interactor: FromDishka[LogoutEverywhere],
-    cookie: FromDishka[SessionCookie],
-    _session: SessionAuth,
-) -> None:
-    await interactor.execute()
-    cookie.clear(response)
+) -> ChangeUsernameResponse:
+    return await interactor.execute(body)
 
 
 @router.put("/password", status_code=status.HTTP_204_NO_CONTENT)
@@ -149,6 +141,28 @@ async def revoke_session(
     _session: SessionAuth,
 ) -> None:
     await interactor.execute(RevokeOwnSessionRequest(session_id=session_id))
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout(
+    response: Response,
+    interactor: FromDishka[Logout],
+    cookie: FromDishka[SessionCookie],
+    _session: SessionAuth,
+) -> None:
+    await interactor.execute()
+    cookie.clear(response)
+
+
+@router.post("/logout-everywhere", status_code=status.HTTP_204_NO_CONTENT)
+async def logout_everywhere(
+    response: Response,
+    interactor: FromDishka[LogoutEverywhere],
+    cookie: FromDishka[SessionCookie],
+    _session: SessionAuth,
+) -> None:
+    await interactor.execute()
+    cookie.clear(response)
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)

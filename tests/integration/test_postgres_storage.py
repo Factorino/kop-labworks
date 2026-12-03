@@ -12,7 +12,7 @@ from tests.integration.data import NOW, make_channel, make_post, make_user
 from kop.application.dto.query.filter import Filter
 from kop.application.dto.query.pagination import Page, Pagination
 from kop.application.dto.query.sort import Sort
-from kop.application.errors.channel import ChannelAlreadyExistsError
+from kop.application.errors.channel import ChannelAlreadyExistsError, ChannelNotFoundError
 from kop.application.errors.post import SlugAlreadyExistsError
 from kop.application.errors.user import UsernameAlreadyExistsError
 from kop.application.interfaces.readers.post import PostFilterField, PostSortField
@@ -267,3 +267,28 @@ async def test_post_reader_filters_status_and_title_then_counts_sorted_pages(
         )
         with pytest.raises(ValidationError):
             await reader.search(invalid)
+
+
+# PG-10
+async def test_channel_update_reports_a_concurrently_deleted_channel(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    channel: Channel = make_channel()
+    async with sessions() as session:
+        channels: SAChannelRepository = SAChannelRepository(session)
+        await channels.add(channel)
+        await session.commit()
+
+        loaded: Channel | None = await channels.find_by_id(channel.id)
+        assert loaded is not None
+        loaded.rename("Changed title", NOW)
+
+        async with sessions() as other:
+            await SAChannelRepository(other).delete(channel)
+            await other.commit()
+
+        with pytest.raises(ChannelNotFoundError) as error:
+            await channels.update(loaded)
+
+        assert error.value.value == channel.id
+        assert await channels.find_by_id(channel.id) is None

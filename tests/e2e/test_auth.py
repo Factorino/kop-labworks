@@ -37,6 +37,39 @@ async def test_login_cookie_profile_and_logout(api: httpx.AsyncClient, database:
     assert (await api.get("/auth/me")).status_code == 401
 
 
+# HTTP-12
+async def test_username_change_normalizes_name_and_keeps_current_session(
+    api: httpx.AsyncClient, database: Config
+) -> None:
+    name: str = await seed_account(database)
+    other_user: str = await seed_account(database)
+    auth: httpx.Response = await login(api, name)
+
+    rename: dict[str, str] = {"username": "  Updated_Account-2026  "}
+    collision: httpx.Response = await api.patch("/auth/me", json={"username": other_user})
+    assert collision.status_code == 409
+    assert (
+        await api.patch("/auth/me", json=rename, headers={CSRF_HEADER_NAME: "wrong"})
+    ).status_code == 403
+    assert (await api.get("/auth/me")).raise_for_status().json()["user"] == auth.json()["user"]
+
+    renamed: dict[str, Any] = (
+        (await api.patch("/auth/me", json=rename)).raise_for_status().json()["user"]
+    )
+    assert renamed["username"] == "updated_account-2026"
+    assert renamed["id"] == auth.json()["user"]["id"]
+    assert (await api.get("/auth/me")).raise_for_status().json()["user"] == renamed
+    unchanged: httpx.Response = await api.patch("/auth/me", json=rename)
+    assert unchanged.raise_for_status().json()["user"] == renamed
+
+    async with httpx.AsyncClient(base_url=api.base_url) as second_browser:
+        old_login: httpx.Response = await second_browser.post(
+            "/auth/login", json={"username": name, "password": PASSWORD}
+        )
+        assert old_login.status_code == 401
+        assert (await login(second_browser, renamed["username"])).json()["user"] == renamed
+
+
 # HTTP-02
 async def test_writes_require_session_csrf_trusted_origin_and_permission(
     api: httpx.AsyncClient, database: Config, telegram: list[str]
@@ -83,8 +116,11 @@ async def test_writes_require_session_csrf_trusted_origin_and_permission(
 
     await login(api, await seed_account(database))
     assert (await api.post("/admin/users", json=user)).status_code == 201
-    assert await create_channel(api)
+    channel_id: str = await create_channel(api)
     assert (await api.delete(f"/admin/posts/{post_id}")).status_code == 200
+
+    await login(api, moderator)
+    assert (await api.delete(f"/admin/channels/{channel_id}")).status_code == 403
 
 
 # HTTP-03

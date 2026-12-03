@@ -12,6 +12,7 @@ from kop.application.commands.channels.create_channel import (
     CreateChannelRequest,
     CreateChannelResponse,
 )
+from kop.application.commands.channels.delete_channel import DeleteChannel, DeleteChannelRequest
 from kop.application.commands.channels.update_channel import UpdateChannel, UpdateChannelRequest
 from kop.application.commands.delivery.reap_stuck_deliveries import (
     ReapStuckDeliveries,
@@ -156,6 +157,44 @@ async def test_channel_creation_and_update_verify_credentials_for_the_same_chann
     reader.list_all.return_value = (view,)
     listing: ListChannelsResponse = await ListChannels(access, identity, reader).execute()
     assert listing.channels == (view,)
+
+
+# UNIT-120
+@pytest.mark.parametrize("present", [True, False], ids=("existing-channel", "missing-channel"))
+async def test_delete_channel_passes_loaded_aggregate_and_skips_missing_channel(
+    access: AccessService,
+    identity: NonCallableMagicMock,
+    now: datetime,
+    present: bool,
+) -> None:
+    channel: Channel = Channel(
+        id=_CHANNEL_ID,
+        type=ChannelType(value="telegram"),
+        title="Local channel",
+        destination=ChannelDestination("@local"),
+        created_at=now,
+        updated_at=now,
+    )
+    channels: NonCallableMagicMock = create_autospec(IChannelRepository, instance=True)
+    channels.find_by_id.return_value = channel if present else None
+    transactions: NonCallableMagicMock = create_autospec(AbstractTransactionManager, instance=True)
+    command: DeleteChannel = DeleteChannel(
+        access=access,
+        identity_provider=identity,
+        channel_repository=channels,
+        transaction_manager=transactions,
+    )
+
+    await command.execute(DeleteChannelRequest(channel_id=_CHANNEL_ID))
+
+    channels.find_by_id.assert_awaited_once_with(_CHANNEL_ID)
+    if present:
+        channels.delete.assert_awaited_once_with(channel)
+        assert channels.delete.await_args.args[0] is channel
+        transactions.commit.assert_awaited_once_with()
+    else:
+        channels.delete.assert_not_awaited()
+        transactions.commit.assert_not_awaited()
 
 
 # UNIT-69

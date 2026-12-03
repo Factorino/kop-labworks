@@ -4,8 +4,9 @@ from typing import TYPE_CHECKING, Final, TypedDict, override
 
 from adaptix import P
 from adaptix.conversion import get_converter, link
-from sqlalchemy import Result, Select, select, update
+from sqlalchemy import Result, Select, delete, select, update
 
+from kop.application.errors.channel import ChannelNotFoundError
 from kop.application.interfaces.repositories.channel import IChannelRepository
 from kop.domain.entities.channel import Channel, ChannelDestination
 from kop.domain.identifiers import ChannelId
@@ -15,7 +16,7 @@ from kop.infrastructure.database.repositories.base import SARepository
 
 
 if TYPE_CHECKING:
-    from sqlalchemy.sql.dml import Update
+    from sqlalchemy.sql.dml import Delete, Update
 
 
 class _ChannelValues(TypedDict):
@@ -73,7 +74,19 @@ class SAChannelRepository(SARepository[Channel, ChannelORM], IChannelRepository)
     async def update(self, channel: Channel) -> None:
         # The credentials store owns the encrypted column.
         values: _ChannelValues = _to_values(channel)
-        statement: Update = update(ChannelORM).where(ChannelORM.id == channel.id).values(**values)
+        statement: Update = (
+            update(ChannelORM)
+            .where(ChannelORM.id == channel.id)
+            .values(**values)
+            .returning(ChannelORM.id)
+        )
+        result: Result[tuple[ChannelId]] = await self._execute(statement)
+        if result.scalar_one_or_none() is None:
+            raise ChannelNotFoundError(value=channel.id)
+
+    @override
+    async def delete(self, channel: Channel) -> None:
+        statement: Delete = delete(ChannelORM).where(ChannelORM.id == channel.id)
         await self._execute(statement)
 
     @override

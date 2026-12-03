@@ -33,6 +33,8 @@ class TextSpanDTO(DTO):
     italic: bool = False
     code: bool = False
     link: str | None = None
+    underline: bool = False
+    strike: bool = False
 
     @classmethod
     def from_domain(cls, span: TextSpan) -> Self:
@@ -42,6 +44,8 @@ class TextSpanDTO(DTO):
             italic=span.italic,
             code=span.code,
             link=span.link.value if span.link is not None else None,
+            underline=span.underline,
+            strike=span.strike,
         )
 
     def to_domain(self) -> TextSpan:
@@ -52,6 +56,8 @@ class TextSpanDTO(DTO):
             italic=self.italic,
             code=self.code,
             link=link,
+            underline=self.underline,
+            strike=self.strike,
         )
 
 

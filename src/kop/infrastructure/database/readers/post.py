@@ -1,8 +1,8 @@
 from collections.abc import Callable
-from typing import ClassVar, Final, override
+from typing import TYPE_CHECKING, ClassVar, Final, override
 
 from adaptix import P, Provider
-from adaptix.conversion import get_converter, link
+from adaptix.conversion import allow_unlinked_optional, get_converter, link
 from sqlalchemy import Select, select
 from sqlalchemy.orm import joinedload
 
@@ -15,9 +15,14 @@ from kop.application.interfaces.readers.post import IPostReader, PostFilterField
 from kop.domain.identifiers import PostId
 from kop.infrastructure.database.models.post import PostORM
 from kop.infrastructure.database.readers.base import SAReader
+from kop.infrastructure.database.readers.delivery import read_post_deliveries
 from kop.infrastructure.database.readers.filtering import FilterPredicates
 from kop.infrastructure.database.readers.pagination import OffsetPaginator
 from kop.infrastructure.database.readers.sorting import QuerySort
+
+
+if TYPE_CHECKING:
+    from kop.application.dto.views.delivery import DeliveryView
 
 
 _DEFAULT_SORT: Final[Sort[PostSortField]] = Sort[PostSortField](
@@ -32,13 +37,14 @@ _editor_link: Final[Provider] = link(
 _to_summary: Final[Callable[[PostORM], PostSummaryView]] = get_converter(
     PostORM,
     PostSummaryView,
-    recipe=[_editor_link],
+    recipe=[_editor_link, allow_unlinked_optional(P[PostSummaryView].deliveries)],
 )
 _to_view: Final[Callable[[PostORM], PostView]] = get_converter(
     PostORM,
     PostView,
     recipe=[
         _editor_link,
+        allow_unlinked_optional(P[PostView].deliveries),
         link(P[PostORM].content, P[PostView].content, coercer=PostContentDTO.model_validate),
     ],
 )
@@ -73,7 +79,13 @@ class SAPostReader(SAReader[PostORM], IPostReader):
     @override
     async def find_by_id(self, post_id: PostId) -> PostView | None:
         row: PostORM | None = await self._find_row(PostORM.id == post_id)
-        return None if row is None else _to_view(row)
+        if row is None:
+            return None
+
+        deliveries: dict[PostId, tuple[DeliveryView, ...]] = await read_post_deliveries(
+            self._execute, (post_id,)
+        )
+        return _to_view(row).model_copy(update={"deliveries": deliveries.get(post_id, ())})
 
     @override
     async def search(
@@ -86,9 +98,17 @@ class SAPostReader(SAReader[PostORM], IPostReader):
             sort = _DEFAULT_SORT
         query: Select[tuple[PostORM]] = self._select().where(*self._filters.build(filter))
         query = query.order_by(*self._sorting.build(sort))
-        return await OffsetPaginator.fetch(
+        listed: Page[PostSummaryView] = await OffsetPaginator.fetch(
             query, pagination, execute=self._execute, to_view=_to_summary
         )
+        deliveries: dict[PostId, tuple[DeliveryView, ...]] = await read_post_deliveries(
+            self._execute, tuple(post.id for post in listed.data)
+        )
+        enriched: tuple[PostSummaryView, ...] = tuple(
+            post.model_copy(update={"deliveries": deliveries.get(post.id, ())})
+            for post in listed.data
+        )
+        return listed.model_copy(update={"data": enriched})
 
     @override
     def _select(self) -> Select[tuple[PostORM]]:

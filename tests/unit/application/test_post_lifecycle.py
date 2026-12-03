@@ -214,8 +214,11 @@ async def test_admin_reads_post_and_public_reads_normalize_slug_and_keep_cursor(
     )
     public_reader: NonCallableMagicMock = create_autospec(IPublicPostReader, instance=True)
     public_reader.find_by_slug.side_effect = [public, None]
+    summary: PublicPostSummaryView = PublicPostSummaryView.model_validate(
+        public.model_dump(exclude={"content", "updated_at"})
+    )
     public_reader.list_posts.return_value = CursorPage[PublicPostSummaryView](
-        data=(public,),
+        data=(summary,),
         next_cursor="next-cursor",
     )
     get: GetPublishedPost = GetPublishedPost(public_reader)
@@ -232,4 +235,5 @@ async def test_admin_reads_post_and_public_reads_normalize_slug_and_keep_cursor(
 
     assert listing.page.has_next
     assert listing.page.next_cursor == "next-cursor"
+    assert listing.page.data == (summary,)
     public_reader.list_posts.assert_awaited_once_with(request.pagination)

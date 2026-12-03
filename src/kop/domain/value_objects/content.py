@@ -53,6 +53,8 @@ class TextSpan(ValueObject):
     italic: bool = False
     code: bool = False
     link: Url | None = None
+    underline: bool = False
+    strike: bool = False
 
     @override
     def _validate(self) -> None:
