@@ -24,7 +24,8 @@ export default defineConfig(({ mode }) => {
         ? {
               "/api/": {
                   target,
-                  changeOrigin: true,
+                  // Preserve the browser host for the backend Origin check.
+                  changeOrigin: false,
                   // Browser paths use /api/. The inherited API routes start at /.
                   rewrite: (path: string) => path.slice("/api".length),
               },
