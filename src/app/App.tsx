@@ -9,6 +9,7 @@ import { BlogFeedPage } from "@/pages/blog-feed";
 import { BlogPostPage } from "@/pages/blog-post";
 import { ChannelsPage } from "@/pages/channels";
 import { PostListPage } from "@/pages/post-list";
+import { StaffPage } from "@/pages/staff";
 import { StatusPage } from "@/pages/status";
 import { ErrorMessage, Loading } from "@/shared/ui";
 import { Header, type LoginState } from "@/widgets/navigation";
@@ -124,6 +125,11 @@ export function App() {
                                         }
                                     >
                                         <Route path="channels" element={<ChannelsPage />} />
+                                    </Route>
+                                    <Route
+                                        element={<RequirePermission permission="manage_staff" />}
+                                    >
+                                        <Route path="users" element={<StaffPage />} />
                                     </Route>
                                     <Route
                                         path="account"

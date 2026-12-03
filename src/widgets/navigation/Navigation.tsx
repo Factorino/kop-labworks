@@ -198,6 +198,11 @@ function AdminMenu({ permissions }: { permissions: string[] }) {
                             Каналы
                         </NavLink>
                     )}
+                    {permissions.includes("manage_staff") && (
+                        <NavLink to="/admin/users" onClick={close}>
+                            Сотрудники
+                        </NavLink>
+                    )}
                 </nav>
             </div>
         </div>
