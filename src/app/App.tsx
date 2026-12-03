@@ -1,13 +1,15 @@
 import { useEffect, useRef } from "react";
-import { BrowserRouter, Outlet, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 
-import { SessionProvider } from "@/entities/session";
+import { SessionProvider, useSession } from "@/entities/session";
 import { AdminEvents } from "@/features/live-updates";
 import { ViewModeProvider, useViewMode } from "@/features/view-mode";
+import { AccountPage } from "@/pages/account";
 import { BlogFeedPage } from "@/pages/blog-feed";
 import { BlogPostPage } from "@/pages/blog-post";
 import { StatusPage } from "@/pages/status";
-import { Header } from "@/widgets/navigation";
+import { ErrorMessage, Loading } from "@/shared/ui";
+import { Header, type LoginState } from "@/widgets/navigation";
 import "./styles/theme.css";
 import "./styles/base.css";
 import "./styles/layout.css";
@@ -38,6 +40,30 @@ function Shell() {
     );
 }
 
+function RequireSession() {
+    const { session, pending, error, refresh } = useSession();
+    const { pathname, search } = useLocation();
+
+    if (pending) return <Loading />;
+    if (error != null) return <ErrorMessage error={error} retry={refresh} />;
+    if (!session) {
+        const state: LoginState = { login: true, returnTo: pathname + search };
+        return <Navigate to="/" replace state={state} />;
+    }
+    return <Outlet />;
+}
+
+function LoginRedirect() {
+    const { session, pending } = useSession();
+    const { state } = useLocation();
+    const from = (state as { from?: string } | null)?.from;
+
+    if (pending) return <Loading />;
+    if (session) return <Navigate to="/profile" replace />;
+    const login: LoginState = { login: true, ...(from ? { returnTo: from } : {}) };
+    return <Navigate to="/" replace state={login} />;
+}
+
 export function App() {
     return (
         <BrowserRouter>
@@ -47,6 +73,10 @@ export function App() {
                         <Route element={<Shell />}>
                             <Route index element={<BlogFeedPage />} />
                             <Route path="posts/:slug" element={<BlogPostPage />} />
+                            <Route path="login" element={<LoginRedirect />} />
+                            <Route element={<RequireSession />}>
+                                <Route path="profile" element={<AccountPage />} />
+                            </Route>
                             <Route path="*" element={<StatusPage />} />
                         </Route>
                     </Routes>

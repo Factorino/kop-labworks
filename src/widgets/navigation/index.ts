@@ -1,1 +1,1 @@
-export { Header } from "./Navigation";
+export { Header, type LoginState } from "./Navigation";
