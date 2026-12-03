@@ -9,6 +9,7 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kop.application.commands.channels.create_channel import CreateChannel
+from kop.application.commands.channels.delete_channel import DeleteChannel
 from kop.application.commands.channels.update_channel import UpdateChannel
 from kop.application.commands.delivery.dispatch_outbox import DispatchOutbox
 from kop.application.commands.delivery.reap_stuck_deliveries import ReapStuckDeliveries
@@ -122,6 +123,7 @@ class DeliveryApiProvider(Provider):
     interactors: CompositeDependencySource = provide_all(
         CreateChannel,
         UpdateChannel,
+        DeleteChannel,
         ListChannels,
         SetPostChannels,
         RetryDelivery,

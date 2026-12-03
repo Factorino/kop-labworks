@@ -33,3 +33,7 @@ class IChannelRepository(Protocol):
     @abstractmethod
     async def update(self, channel: Channel) -> None:
         """Stage changes to an existing channel."""
+
+    @abstractmethod
+    async def delete(self, channel: Channel) -> None:
+        """Remove a channel and its delivery targets, keeping the associated posts."""
