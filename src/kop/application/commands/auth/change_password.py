@@ -1,7 +1,7 @@
 from typing import override
 
 from kop.application.dto.base import DTO
-from kop.application.errors.auth import WrongCurrentPasswordError
+from kop.application.errors.auth import InvalidSessionError, WrongCurrentPasswordError
 from kop.application.interfaces.auth.identity_provider import IIdentityProvider
 from kop.application.interfaces.auth.password_hasher import IPasswordHasher
 from kop.application.interfaces.auth.session_provider import ISessionProvider, Session
@@ -35,18 +35,21 @@ class ChangePassword(Interactor[ChangePasswordRequest, None]):
 
     @override
     async def execute(self, request: ChangePasswordRequest) -> None:
-        user: User = await self._idp.get_current_user()
+        actor: User = await self._idp.get_current_user()
         session: Session = await self._idp.get_current_session()
 
-        await self._verify_current(user, request.current_password)
-        new_password = PlainPassword(value=request.new_password)
-        new_hash: PasswordHash = await self._hasher.hash(new_password)
+        async with self._txm.transaction():
+            user: User | None = await self._user_repo.find_by_id(actor.id, for_update=True)
+            if user is None or not user.is_active:
+                raise InvalidSessionError
 
-        await self._sessions.revoke_all(user.id, keep=session.id)
+            await self._verify_current(user, request.current_password)
+            new_password = PlainPassword(value=request.new_password)
+            new_hash: PasswordHash = await self._hasher.hash(new_password)
 
-        user.change_password(new_hash)
-        await self._user_repo.update(user)
-        await self._txm.commit()
+            await self._sessions.revoke_all(user.id, keep=session.id)
+            user.change_password(new_hash)
+            await self._user_repo.update(user)
 
     async def _verify_current(self, user: User, raw: str) -> None:
         try:

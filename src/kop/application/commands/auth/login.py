@@ -54,7 +54,11 @@ class Login(Interactor[LoginRequest, LoginResponse]):
         authenticated: User = await self._authenticate(request)
         async with self._txm.transaction():
             user: User | None = await self._user_repo.find_by_id(authenticated.id, for_update=True)
-            if user is None or user.password_hash != authenticated.password_hash:
+            if (
+                user is None
+                or user.username != authenticated.username
+                or user.password_hash != authenticated.password_hash
+            ):
                 raise InvalidCredentialsError
 
             if not user.is_active:

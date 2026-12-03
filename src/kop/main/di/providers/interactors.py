@@ -2,6 +2,7 @@ from dishka import BaseScope, Provider, Scope, provide, provide_all
 from dishka.dependency_source import CompositeDependencySource
 
 from kop.application.commands.auth.change_password import ChangePassword
+from kop.application.commands.auth.change_username import ChangeUsername
 from kop.application.commands.auth.login import Login
 from kop.application.commands.auth.logout import Logout
 from kop.application.commands.auth.logout_everywhere import LogoutEverywhere
@@ -44,6 +45,7 @@ class AuthInteractorsProvider(Provider):
         Logout,
         LogoutEverywhere,
         ChangePassword,
+        ChangeUsername,
         RevokeOwnSession,
         GetCurrentUser,
         ListOwnSessions,

@@ -42,6 +42,9 @@ class User(Entity[UserId]):
     def is_active(self) -> bool:
         return self.status is UserStatus.ACTIVE
 
+    def change_username(self, username: Username) -> None:
+        self.username = username
+
     def change_password(self, password_hash: PasswordHash) -> None:
         self.password_hash = password_hash
 
