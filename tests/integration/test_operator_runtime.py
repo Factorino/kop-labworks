@@ -37,7 +37,7 @@ async def test_installed_cli_migrates_bootstraps_resets_and_revokes(
     env: dict[str, str] = _environment(config)
 
     await _cli(env, "db", "upgrade", "head")
-    assert "8bf168acee0d" in await _cli(env, "db", "current")
+    assert "f39b5d17c8a4" in await _cli(env, "db", "current")
 
     name: str = "operator-cli"
     await _cli(env, "users", "create-admin", "--username", name, "--password", PASSWORD)

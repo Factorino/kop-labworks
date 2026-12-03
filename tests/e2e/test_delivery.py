@@ -274,6 +274,55 @@ async def test_channel_errors_leave_current_settings_intact(
         assert "/botfixture/" in platforms.calls("sendMessage")[0].url.path
 
 
+# HTTP-11
+async def test_removing_a_channel_keeps_web_posts_and_other_deliveries(
+    admin: httpx.AsyncClient,
+    broker: Config,
+    platforms: Platforms,
+) -> None:
+    telegram: str = await create_channel(admin, "telegram")
+    vk: str = await create_channel(admin, "vk")
+    title: str = "Запись в двух каналах"
+    post: dict[str, Any] = await create_post(admin, title)
+    post_id: str = post["post_id"]
+    path: str = f"/admin/posts/{post_id}"
+    channel_path: str = f"/admin/channels/{telegram}"
+    (await admin.put(f"{path}/channels", json={"channel_ids": [telegram, vk]})).raise_for_status()
+    published: httpx.Response = await admin.post(f"{path}/publish")
+    revision: int = published.raise_for_status().json()["revision"]
+
+    async with running_delivery(broker, "telegram", "vk"):
+        await wait_for_delivery(
+            admin,
+            post_id,
+            {telegram: "synced", vk: "synced"},
+            published=True,
+            revision=revision,
+        )
+
+        assert (await admin.delete(channel_path)).status_code == 204
+        assert (await admin.delete(channel_path)).status_code == 204
+
+        channels: httpx.Response = await admin.get("/admin/channels")
+        delivery: httpx.Response = await admin.get(f"{path}/delivery")
+        current: httpx.Response = await admin.get(path)
+        remaining: list[dict[str, Any]] = channels.raise_for_status().json()["channels"]
+        assert [channel["id"] for channel in remaining] == [vk]
+        assert [
+            item["channel"]["id"] for item in delivery.raise_for_status().json()["deliveries"]
+        ] == [vk]
+        assert current.raise_for_status().json()["post"]["revision"] == revision
+
+        async with httpx.AsyncClient(base_url=admin.base_url) as reader:
+            response: httpx.Response = await reader.get(f"/public/posts/{post['slug']}")
+            entry: dict[str, Any] = response.raise_for_status().json()["post"]
+            assert entry["title"] == title
+            assert [channel["type"] for channel in entry["published_channels"]] == ["vk"]
+
+        assert platforms.calls("deleteMessage") == []
+        assert await create_channel(admin, "telegram") != telegram
+
+
 @asynccontextmanager
 async def _events(client: httpx.AsyncClient, config: Config) -> AsyncIterator[AsyncIterator[str]]:
     async with client.stream("GET", "/admin/events") as response:

@@ -116,8 +116,11 @@ async def test_writes_require_session_csrf_trusted_origin_and_permission(
 
     await login(api, await seed_account(database))
     assert (await api.post("/admin/users", json=user)).status_code == 201
-    assert await create_channel(api)
+    channel_id: str = await create_channel(api)
     assert (await api.delete(f"/admin/posts/{post_id}")).status_code == 200
+
+    await login(api, moderator)
+    assert (await api.delete(f"/admin/channels/{channel_id}")).status_code == 403
 
 
 # HTTP-03
