@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 
 import { SessionProvider, useSession } from "@/entities/session";
@@ -7,12 +7,18 @@ import { ViewModeProvider, useViewMode } from "@/features/view-mode";
 import { AccountPage } from "@/pages/account";
 import { BlogFeedPage } from "@/pages/blog-feed";
 import { BlogPostPage } from "@/pages/blog-post";
+import { PostListPage } from "@/pages/post-list";
 import { StatusPage } from "@/pages/status";
 import { ErrorMessage, Loading } from "@/shared/ui";
 import { Header, type LoginState } from "@/widgets/navigation";
 import "./styles/theme.css";
 import "./styles/base.css";
 import "./styles/layout.css";
+
+const PostEditorPage = lazy(async () => {
+    const { PostEditorPage } = await import("@/pages/post-editor");
+    return { default: PostEditorPage };
+});
 
 function Shell() {
     const { pathname } = useLocation();
@@ -53,6 +59,11 @@ function RequireSession() {
     return <Outlet />;
 }
 
+function RequirePermission({ permission }: { permission: string }) {
+    const { session } = useSession();
+    return session?.user.permissions.includes(permission) ? <Outlet /> : <StatusPage forbidden />;
+}
+
 function LoginRedirect() {
     const { session, pending } = useSession();
     const { state } = useLocation();
@@ -76,6 +87,42 @@ export function App() {
                             <Route path="login" element={<LoginRedirect />} />
                             <Route element={<RequireSession />}>
                                 <Route path="profile" element={<AccountPage />} />
+                                <Route path="admin">
+                                    <Route
+                                        index
+                                        element={<Navigate to="/admin/posts" replace />}
+                                    />
+                                    <Route
+                                        element={<RequirePermission permission="view_drafts" />}
+                                    >
+                                        <Route path="posts" element={<PostListPage />} />
+                                        <Route
+                                            path="posts/:postId"
+                                            element={
+                                                <Suspense fallback={<Loading />}>
+                                                    <PostEditorPage />
+                                                </Suspense>
+                                            }
+                                        />
+                                    </Route>
+                                    <Route
+                                        element={<RequirePermission permission="manage_posts" />}
+                                    >
+                                        <Route
+                                            path="posts/new"
+                                            element={
+                                                <Suspense fallback={<Loading />}>
+                                                    <PostEditorPage create />
+                                                </Suspense>
+                                            }
+                                        />
+                                    </Route>
+                                    <Route
+                                        path="account"
+                                        element={<Navigate to="/profile" replace />}
+                                    />
+                                    <Route path="*" element={<StatusPage />} />
+                                </Route>
                             </Route>
                             <Route path="*" element={<StatusPage />} />
                         </Route>

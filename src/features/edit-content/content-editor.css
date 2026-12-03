@@ -1,0 +1,245 @@
+.rich-editor {
+    border: 1px solid var(--control-line);
+    border-radius: 12px;
+    min-width: 0;
+}
+
+.rich-editor:focus-within {
+    border-color: var(--accent);
+}
+
+.rich-editor__document {
+    --block-toolbar-inset: 12px;
+    --block-toolbar-gap: 4px;
+    position: relative;
+}
+
+.rich-editor__toolbar,
+.rich-editor__selection,
+.rich-editor__text-tools,
+.rich-editor__text-types,
+.rich-editor__controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.rich-editor__toolbar {
+    position: absolute;
+    z-index: 1;
+    inset-inline: var(--block-toolbar-inset);
+    inset-block-start: calc(var(--block-toolbar-top) - var(--block-toolbar-gap));
+    visibility: hidden;
+    padding: 4px 8px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+}
+
+.rich-editor__inline-tools {
+    padding-inline-start: 4px;
+    border-inline-start: 1px solid var(--line);
+}
+
+.rich-editor__bubble {
+    z-index: 2;
+}
+
+.rich-editor__selection {
+    max-width: calc(100vw - 16px);
+    padding: 4px;
+    border: 1px solid var(--control-line);
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+}
+
+.button.rich-editor__button {
+    width: 40px;
+    min-height: 40px;
+    border-color: transparent;
+    border-radius: 8px;
+}
+
+.button.rich-editor__button:is([aria-pressed="true"], :has(:checked)) {
+    color: var(--accent);
+    background: var(--accent-soft);
+}
+
+.rich-editor__type {
+    cursor: pointer;
+}
+
+.rich-editor__type:has(:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+.rich-editor__type:has(:disabled) {
+    opacity: 0.64;
+    cursor: default;
+}
+
+.rich-editor__type:has(:disabled):hover {
+    color: var(--muted);
+    background: var(--surface);
+}
+
+.rich-editor__controls input.rich-editor__language {
+    width: 10rem;
+    min-height: 40px;
+    font-size: 0.875rem;
+}
+
+.post-content.rich-editor__surface {
+    display: block;
+    padding: var(--block-toolbar-inset);
+}
+
+.rich-editor__surface:focus {
+    outline: none;
+}
+
+.post-content.rich-editor__surface > :where(:not(.ProseMirror-gapcursor)) {
+    min-height: 44px;
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+}
+
+.post-content.rich-editor__surface
+    > :where(:not(.ProseMirror-gapcursor) + :not(.ProseMirror-gapcursor)) {
+    margin-top: 8px;
+}
+
+.post-content.rich-editor__surface > :is(ul, ol) {
+    padding-inline-start: calc(12px + 1.5em);
+}
+
+.post-content.rich-editor__surface > blockquote {
+    border-inline-start: 3px solid var(--accent);
+}
+
+.post-content.rich-editor__surface > .rich-editor__active-block {
+    margin-top: calc(8px + var(--block-toolbar-space, 0px) + var(--block-toolbar-gap));
+    border-color: var(--accent);
+}
+
+.post-content.rich-editor__surface > .rich-editor__active-block:first-child {
+    margin-top: calc(var(--block-toolbar-space, 0px) + var(--block-toolbar-gap));
+}
+
+.rich-editor__surface blockquote p + p {
+    margin-top: 1em;
+}
+
+.rich-editor__surface .ProseMirror-selectednode {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+.rich-editor__footer {
+    padding: 0 12px 12px;
+}
+
+.rich-editor__images {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+}
+
+.rich-editor__image-row,
+.rich-editor__image-strip,
+.rich-editor__image-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.rich-editor__image-row > .icon-tooltip {
+    flex: none;
+}
+
+.rich-editor__image-strip {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    padding: 5px;
+}
+
+.rich-editor__thumbnail {
+    position: relative;
+    flex: 0 0 4rem;
+    height: 4rem;
+    padding: 2px;
+    border: 2px solid transparent;
+    border-radius: 0.5rem;
+}
+
+.rich-editor__thumbnail:is(:hover, [aria-expanded="true"]) {
+    border-color: var(--accent);
+}
+
+.rich-editor__thumbnail img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 0.3rem;
+}
+
+.rich-editor__thumbnail:has(.rich-editor__thumbnail-remove) {
+    border-color: var(--danger);
+}
+
+.rich-editor__thumbnail-remove {
+    position: absolute;
+    inset: 2px;
+    display: grid;
+    place-items: center;
+    border-radius: 0.3rem;
+    background: rgb(0 0 0 / 35%);
+}
+
+.rich-editor__thumbnail-remove svg {
+    padding: 3px;
+    border-radius: 50%;
+    background: var(--danger-bg);
+    color: var(--danger);
+}
+
+.rich-editor__image-actions {
+    flex-wrap: wrap;
+}
+
+.rich-editor__image-actions [aria-disabled="true"] {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.rich-editor__attachment summary {
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.rich-editor__attachment details > div {
+    padding-top: 8px;
+}
+
+@media (max-width: 1000px) {
+    .rich-editor__inline-tools {
+        width: 100%;
+        border-inline-start: 0;
+        border-block-start: 1px solid var(--line);
+        padding: 4px 0 0;
+    }
+}
+
+@media (max-width: 560px) {
+    .rich-editor__toolbar .rich-editor__button {
+        width: 36px;
+    }
+}
