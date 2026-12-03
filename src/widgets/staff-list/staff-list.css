@@ -1,0 +1,21 @@
+.staff-actions {
+    display: flex;
+    gap: 4px;
+}
+
+.staff-menu {
+    display: grid;
+    gap: 8px;
+}
+
+.staff-menu .button {
+    justify-content: flex-start;
+    text-align: start;
+}
+
+@media (max-width: 480px) {
+    .staff-actions {
+        grid-column: 2;
+        justify-self: start;
+    }
+}

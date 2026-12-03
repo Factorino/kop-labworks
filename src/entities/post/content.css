@@ -1,0 +1,52 @@
+.post-content {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.post-content p,
+.post-content li,
+.post-content blockquote {
+    white-space: pre-wrap;
+}
+
+.post-content ul,
+.post-content ol {
+    margin: 0;
+    padding-inline-start: 1.5em;
+}
+
+.post-content h2,
+.post-content h3,
+.post-content h4 {
+    margin: 0.35em 0 0;
+}
+
+.post-content pre,
+.post-content blockquote {
+    margin: 0;
+}
+
+.post-content pre,
+.post-content blockquote {
+    padding: 0.8rem 1rem;
+    border-radius: 0.45rem;
+    background: var(--surface-raised);
+}
+
+.post-content pre {
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--line);
+}
+
+.post-content blockquote {
+    border-inline-start: 3px solid var(--accent);
+}
+
+.post-content :not(pre) > code {
+    padding: 0.08em 0.25em;
+    border-radius: 0.25rem;
+    background: var(--accent-soft);
+}

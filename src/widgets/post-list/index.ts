@@ -1,0 +1,1 @@
+export { AdminPostList } from "./AdminPostList";

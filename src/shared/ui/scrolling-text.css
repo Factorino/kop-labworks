@@ -1,0 +1,33 @@
+.scrolling-text {
+    display: block;
+    min-inline-size: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    white-space: nowrap;
+    user-select: none;
+}
+
+.scrolling-text[data-fade-start] {
+    --fade-start: transparent;
+    --fade-start-width: 24px;
+}
+
+.scrolling-text[data-fade-end] {
+    --fade-end: transparent;
+    --fade-end-width: 24px;
+}
+
+.scrolling-text:is([data-fade-start], [data-fade-end]) {
+    mask-image: linear-gradient(
+        to right,
+        var(--fade-start, #000),
+        #000 var(--fade-start-width, 0px),
+        #000 calc(100% - var(--fade-end-width, 0px)),
+        var(--fade-end, #000)
+    );
+}
+
+.scrolling-text__content {
+    display: block;
+    inline-size: max-content;
+}

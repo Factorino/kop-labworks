@@ -1,0 +1,36 @@
+.copyable-value {
+    position: relative;
+    display: block;
+    min-inline-size: 0;
+}
+
+.copyable-value__button {
+    display: block;
+    inline-size: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    text-align: start;
+    cursor: copy;
+}
+
+.copyable-value__button:hover {
+    color: var(--accent);
+}
+
+.copyable-value__feedback {
+    position: absolute;
+    z-index: 3;
+    inset-block-start: 100%;
+    inset-inline-end: 0;
+    padding: 4px 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.875rem;
+    pointer-events: none;
+    box-shadow: var(--shadow);
+}
