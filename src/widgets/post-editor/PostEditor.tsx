@@ -303,6 +303,7 @@ export function PostEditor({
                             slug={snapshot?.slug}
                             canEdit={canEdit}
                             canDelete={permissions.includes("delete_posts")}
+                            canConfigureChannels={permissions.includes("manage_channels")}
                             ready={ready}
                             channels={channels.data?.channels ?? []}
                             deliveries={deliveries}

@@ -56,7 +56,7 @@ export function Header() {
                         </span>
                         <span className="brand-label">Личный блог</span>
                     </Link>
-                    {isStaff && <AdminMenu />}
+                    {isStaff && <AdminMenu permissions={session?.user.permissions ?? []} />}
                 </div>
                 <div className="header-actions">
                     <div
@@ -116,7 +116,7 @@ export function Header() {
     );
 }
 
-function AdminMenu() {
+function AdminMenu({ permissions }: { permissions: string[] }) {
     const id = useId();
     const trigger = useRef<HTMLButtonElement>(null);
     const menu = useRef<HTMLDivElement>(null);
@@ -193,6 +193,11 @@ function AdminMenu() {
                     <NavLink to="/admin/posts" onClick={close}>
                         Записи
                     </NavLink>
+                    {permissions.includes("manage_channels") && (
+                        <NavLink to="/admin/channels" onClick={close}>
+                            Каналы
+                        </NavLink>
+                    )}
                 </nav>
             </div>
         </div>

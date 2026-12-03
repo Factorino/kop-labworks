@@ -44,6 +44,7 @@ export function PublicationPanel({
     slug,
     canDelete,
     canEdit,
+    canConfigureChannels,
     ready,
     channels,
     deliveries = [],
@@ -58,6 +59,7 @@ export function PublicationPanel({
     slug: string | undefined;
     canDelete: boolean;
     canEdit: boolean;
+    canConfigureChannels: boolean;
     ready: boolean;
     channels: Channel[];
     deliveries: Delivery[] | undefined;
@@ -135,6 +137,9 @@ export function PublicationPanel({
                     ready && <EmptyState>Внешние каналы ещё не подключены.</EmptyState>
                 )}
             </fieldset>
+            {ready && rows.length === 0 && canConfigureChannels && (
+                <Link to="/admin/channels">Подключить канал</Link>
+            )}
             {(canEdit || canRemove) && (
                 <div className="publication-actions">
                     {canEdit && (

@@ -7,6 +7,7 @@ import { ViewModeProvider, useViewMode } from "@/features/view-mode";
 import { AccountPage } from "@/pages/account";
 import { BlogFeedPage } from "@/pages/blog-feed";
 import { BlogPostPage } from "@/pages/blog-post";
+import { ChannelsPage } from "@/pages/channels";
 import { PostListPage } from "@/pages/post-list";
 import { StatusPage } from "@/pages/status";
 import { ErrorMessage, Loading } from "@/shared/ui";
@@ -116,6 +117,13 @@ export function App() {
                                                 </Suspense>
                                             }
                                         />
+                                    </Route>
+                                    <Route
+                                        element={
+                                            <RequirePermission permission="manage_channels" />
+                                        }
+                                    >
+                                        <Route path="channels" element={<ChannelsPage />} />
                                     </Route>
                                     <Route
                                         path="account"
