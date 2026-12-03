@@ -20,6 +20,9 @@ async def test_draft_with_image_becomes_readable_by_anonymous_visitor(
     media: dict[str, Any] = uploaded.raise_for_status().json()["media"]
 
     content: dict[str, Any] = body("Hello, reader")
+    content["blocks"][0]["spans"].append(
+        {"text": " See updates", "underline": True, "strike": True}
+    )
     content["blocks"].append(
         {"type": "image", "media_id": media["id"], "alt": "A green rectangle"}
     )
@@ -32,6 +35,9 @@ async def test_draft_with_image_becomes_readable_by_anonymous_visitor(
     draft: dict[str, Any] = (await admin.get(draft_path)).raise_for_status().json()["post"]
     assert draft["status"] == "draft"
     assert draft["content"]["blocks"][1]["media_id"] == media["id"]
+    formatted: dict[str, Any] = draft["content"]["blocks"][0]["spans"][1]
+    assert formatted["underline"] is True
+    assert formatted["strike"] is True
 
     async with httpx.AsyncClient(base_url=admin.base_url) as reader:
         assert (await reader.get(f"/public/posts/{slug}")).status_code == 404
