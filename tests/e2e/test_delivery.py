@@ -77,6 +77,36 @@ async def test_network_stream_reports_post_and_manual_delivery_recovery_after_co
             assert targets[telegram]["external_url"]
             assert not targets[vk]["is_published"]
             assert "access denied" in targets[vk]["last_error"]
+
+            records: httpx.Response = await admin.post(
+                "/admin/posts/search",
+                json={
+                    "filter": {
+                        "params": [{"field": "slug", "operator": "in", "value": [post["slug"]]}]
+                    }
+                },
+            )
+            summary: dict[str, Any] = records.raise_for_status().json()["page"]["data"][0]
+            detail: dict[str, Any] = (await admin.get(path)).raise_for_status().json()["post"]
+            for record in (summary, detail):
+                assert {item["channel"]["id"]: item for item in record["deliveries"]} == targets
+
+            async with httpx.AsyncClient(base_url=admin.base_url) as reader:
+                public_feed: httpx.Response = await reader.get("/public/posts")
+                public_post: httpx.Response = await reader.get(f"/public/posts/{post['slug']}")
+                public_summary: dict[str, Any] = public_feed.raise_for_status().json()["page"][
+                    "data"
+                ][0]
+                public_detail: dict[str, Any] = public_post.raise_for_status().json()["post"]
+                for visible in (public_summary, public_detail):
+                    assert visible["published_channels"] == [
+                        {
+                            "type": "telegram",
+                            "title": "Test channel",
+                            "external_url": targets[telegram]["external_url"],
+                        }
+                    ]
+                    assert "deliveries" not in visible
             target: PostTargetId = PostTargetId(UUID(targets[vk]["target_id"]))
             await _observe_committed_target(admin, events, post_id, target, "needs_review")
 

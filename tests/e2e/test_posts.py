@@ -24,7 +24,12 @@ async def test_draft_with_image_becomes_readable_by_anonymous_visitor(
         {"text": " See updates", "underline": True, "strike": True}
     )
     content["blocks"].append(
-        {"type": "image", "media_id": media["id"], "alt": "A green rectangle"}
+        {
+            "type": "image",
+            "media_id": media["id"],
+            "alt": "A green rectangle",
+            "caption": "Image caption",
+        }
     )
 
     post: dict[str, Any] = await create_post(admin, "Привет мир", content)
@@ -49,7 +54,10 @@ async def test_draft_with_image_becomes_readable_by_anonymous_visitor(
         )
         assert feed.status_code == 200
         assert feed.headers["X-Trace-Id"] == "runtime-test"
-        assert [item["slug"] for item in feed.json()["page"]["data"]] == [slug]
+        entries: list[dict[str, Any]] = feed.json()["page"]["data"]
+        assert [item["slug"] for item in entries] == [slug]
+        assert entries[0]["images"] == [draft["content"]["blocks"][1]]
+        assert entries[0]["excerpt"] == "Hello, reader See updates"
 
         public: dict[str, Any] = (
             (await reader.get(f"/public/posts/{slug}")).raise_for_status().json()["post"]

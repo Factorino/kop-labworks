@@ -30,7 +30,14 @@ async def test_public_feed_cursor_preserves_order_and_has_an_explicit_end() -> N
         id=PostId(UUID(int=2)),
         slug="new",
         title="New",
-        excerpt="",
+        excerpt="First Between images",
+        content={
+            "blocks": [
+                {"type": "image", "media_id": str(UUID(int=4)), "caption": "First"},
+                {"type": "paragraph", "spans": [{"text": "Between images"}]},
+                {"type": "image", "media_id": str(UUID(int=3)), "alt": "Second"},
+            ]
+        },
         published_at=published_at,
     )
     second: PostORM = PostORM(
@@ -38,25 +45,51 @@ async def test_public_feed_cursor_preserves_order_and_has_an_explicit_end() -> N
         slug="old",
         title="Old",
         excerpt="",
+        content={"blocks": []},
         published_at=published_at,
     )
     session: NonCallableMagicMock = create_autospec(AsyncSession, instance=True)
     result: Mock = Mock()
     result.scalars.return_value.unique.return_value.all.side_effect = [[first, second], [second]]
-    session.execute.return_value = result
+    targets: Mock = Mock()
+    targets.tuples.side_effect = [
+        [
+            ("new", "telegram", "First channel", "https://t.me/public_channel/20"),
+            ("new", "telegram", "Second channel", "https://t.me/c/12345/20"),
+        ],
+        [],
+    ]
+    session.execute.side_effect = [result, targets, result, targets]
     reader: SAPublicPostReader = SAPublicPostReader(session)
 
     page: CursorPage[PublicPostSummaryView] = await reader.list_posts(CursorPagination(limit=1))
     assert [post.slug for post in page.data] == ["new"]
+    assert [str(image.media_id) for image in page.data[0].images] == [
+        str(UUID(int=4)),
+        str(UUID(int=3)),
+    ]
+    assert page.data[0].images[0].caption == "First"
+    assert page.data[0].images[1].alt == "Second"
+    assert page.data[0].excerpt == "Between images"
+    assert [channel.title for channel in page.data[0].published_channels] == [
+        "First channel",
+        "Second channel",
+    ]
+    assert [channel.external_url for channel in page.data[0].published_channels] == [
+        "https://t.me/public_channel/20",
+        None,
+    ]
     assert page.next_cursor is not None
 
     continuation: CursorPage[PublicPostSummaryView] = await reader.list_posts(
         CursorPagination(cursor=page.next_cursor, limit=1)
     )
     assert [post.slug for post in continuation.data] == ["old"]
+    assert continuation.data[0].published_channels == ()
+    assert continuation.data[0].images == ()
     assert continuation.next_cursor is None
 
-    query: Select[tuple[PostORM]] = session.execute.await_args.args[0]
+    query: Select[tuple[PostORM]] = session.execute.await_args_list[2].args[0]
     bindings: dict[str, object] | None = query.compile().params
     assert bindings is not None
     params: ValuesView[object] = bindings.values()
